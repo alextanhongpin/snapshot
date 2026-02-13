@@ -1,0 +1,8 @@
+-- int.json --
+1
+-- string.json --
+"foo bar"
+-- User.json --
+{
+ "name": "alice"
+}

@@ -24,38 +24,30 @@ func main() {
 }
 
 func get(v any, path string) any {
-	paths := strings.Split(path, ".")
-	node := v
-	for _, p := range paths {
-		key, idx := parse(p)
-		n, ok := getter(node, key)
+	var ok bool
+	for _, p := range parsePath(path) {
+		v, ok = getter(v, p)
 		if !ok {
 			return nil
 		}
-		if idx > -1 {
-			n, ok = getter(n, idx)
-			if !ok {
-				return nil
-			}
-		}
-		node = n
 	}
-	return node
+
+	return v
 }
 
 func set(v any, path string, value any) error {
-	paths := strings.Split(path, ".")
-	for _, path := range paths[:len(paths)-1] {
-		v = get(v, path)
+	paths := parsePath(path)
+	var ok bool
+	for _, p := range paths[:len(paths)-1] {
+		v, ok = getter(v, p)
+		if !ok {
+			return errors.New("not found")
+		}
 	}
 
 	last := paths[len(paths)-1]
-	key, idx := parse(last)
-	if idx < 0 {
-		return setter(v, last, value)
-	}
-	v = get(v, key)
-	return setter(v, idx, value)
+
+	return setter(v, last, value)
 }
 
 func getter(data any, key any) (any, bool) {
@@ -121,4 +113,16 @@ func parse(key string) (string, int) {
 	}
 
 	return key, -1
+}
+
+func parsePath(path string) []any {
+	var paths []any
+	for _, p := range strings.Split(path, ".") {
+		key, idx := parse(p)
+		paths = append(paths, key)
+		if idx != -1 {
+			paths = append(paths, idx)
+		}
+	}
+	return paths
 }

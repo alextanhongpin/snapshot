@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -24,26 +23,17 @@ func main() {
 	fmt.Println(data)
 }
 
-var re = regexp.MustCompile(`(\w+)(\[(\d+)\])?`)
-
 func get(v any, path string) any {
 	paths := strings.Split(path, ".")
 	node := v
 	for _, p := range paths {
-		matches := re.FindStringSubmatch(p)
-		f := matches[1]
-		i := matches[3]
-
-		n, ok := getter(node, f)
+		key, idx := parse(p)
+		n, ok := getter(node, key)
 		if !ok {
 			return nil
 		}
-		if i != "" {
-			p, err := strconv.Atoi(i)
-			if err != nil {
-				return nil
-			}
-			n, ok = getter(n, p)
+		if idx > -1 {
+			n, ok = getter(n, idx)
 			if !ok {
 				return nil
 			}
@@ -60,19 +50,12 @@ func set(v any, path string, value any) error {
 	}
 
 	last := paths[len(paths)-1]
-	matches := re.FindStringSubmatch(last)
-	key := matches[1]
-	idx := matches[3]
-	if idx == "" {
+	key, idx := parse(last)
+	if idx < 0 {
 		return setter(v, last, value)
 	}
 	v = get(v, key)
-	i, err := strconv.Atoi(idx)
-	if err != nil {
-		return err
-	}
-
-	return setter(v, i, value)
+	return setter(v, idx, value)
 }
 
 func getter(data any, key any) (any, bool) {
@@ -118,4 +101,24 @@ func setter(data any, key any, value any) error {
 	}
 
 	return nil
+}
+
+func parse(key string) (string, int) {
+	i := strings.Index(key, "[")
+	j := strings.Index(key, "]")
+	if i > -1 && i < j && j == len(key)-1 {
+		a := key[:i]
+		b := key[i+1 : j]
+		n := len(b)
+		if n == 0 || n > 1 && key[0] == '0' {
+			panic("invalid")
+		}
+		p, err := strconv.Atoi(b)
+		if err != nil {
+			panic(err)
+		}
+		return a, p
+	}
+
+	return key, -1
 }

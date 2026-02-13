@@ -13,7 +13,9 @@ type User struct {
 }
 
 func TestSnapshot(t *testing.T) {
-	snap := snapshot.New(t, snapshot.Redact(`\d+`))
+	snap := snapshot.New(t, snapshot.WithFilters(map[string]string{
+		`\d+`: `[REDACTED]`,
+	}))
 	snap.Snap(1)
 	snap.Snap("foo bar")
 	snap.Snap(&User{

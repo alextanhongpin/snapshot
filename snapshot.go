@@ -17,8 +17,22 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
+type Unmarshaler interface {
+	Unmarshal([]byte, any) error
+}
+
+type Marshaler interface {
+	Marshal(any) ([]byte, error)
+}
+
+type MarshalerUnmarshaler interface {
+	Marshaler
+	Unmarshaler
+}
+
 type Runner struct {
 	update  bool
+	enc     MarshalerUnmarshaler
 	filters map[string]string
 	// Filters ...
 	// Redact ...
@@ -30,20 +44,15 @@ type Runner struct {
 	i   int
 }
 
-type Options func(r *Runner)
-
-func Redact(patterns ...string) Options {
-	f := make(map[string]string)
-	for _, p := range patterns {
-		f[p] = `"[REDACTED]"`
-	}
-	return WithFilters(f)
+type jsonMarshalerUnmarshaler struct {
 }
 
-func WithFilters(filters map[string]string) Options {
-	return func(r *Runner) {
-		r.filters = filters
-	}
+func (j *jsonMarshalerUnmarshaler) Marshal(v any) ([]byte, error) {
+	return json.Marshal(v)
+}
+
+func (j *jsonMarshalerUnmarshaler) Unmarshal(b []byte, v any) error {
+	return json.Unmarshal(b, v)
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
@@ -58,6 +67,7 @@ func New(t *testing.T, opts ...Options) *Runner {
 	}
 	b := len(a.Files)
 	r := &Runner{
+		enc: &jsonMarshalerUnmarshaler{},
 		out: path,
 		t:   t,
 		a:   a,
@@ -109,26 +119,17 @@ func (r *Runner) Snap(v any, opts ...any) {
 		}
 		curr.Data = bytes.TrimSpace(curr.Data)
 		prev.Data = bytes.TrimSpace(prev.Data)
+
 		// Post processing filters...
-		var a, b any
-		var erra, errb error
-		if json.Valid(prev.Data) {
-			a, erra = as[any](prev.Data)
-		} else {
-			a = string(prev.Data)
-		}
-		if json.Valid(curr.Data) {
-			b, errb = as[any](curr.Data)
-		} else {
-			b = string(curr.Data)
-		}
+		a, erra := asAny(prev.Data)
+		b, errb := asAny(curr.Data)
 		if err := cmp.Or(erra, errb); err != nil {
-			t.Fatal("COMP", err)
+			t.Fatal(err)
 		}
 
 		// Conflict.
 		if diff := gocmp.Diff(b, a); diff != "" {
-			t.Fatalf("want-/got+:\n%s", diff)
+			t.Fatalf("-want/+got:\n%s", diff)
 		}
 	}
 }
@@ -168,8 +169,26 @@ func (r *Runner) save() error {
 	)
 }
 
-func as[T any](b []byte) (T, error) {
-	var t T
-	err := json.Unmarshal(b, &t)
-	return t, err
+func asAny(b []byte) (any, error) {
+	if !json.Valid(b) {
+		return string(b), nil
+	}
+	var a any
+	err := json.Unmarshal(b, &a)
+	return a, err
+}
+
+type replacer struct {
+	patterns []struct {
+		re *regexp.Regexp
+		to string
+	}
+}
+
+func (r *replacer) Replace(b []byte) []byte {
+	for _, p := range r.patterns {
+		b = p.re.ReplaceAll(b, []byte(p.to))
+	}
+
+	return b
 }

@@ -1,12 +1,12 @@
-Created 2026-02-13 14:00:36
+Created 2026-02-13 16:30:20
 -- int.json --
-"[REDACTED]"
+[REDACTED]
 -- string.json --
 "foo bar"
 -- User.json --
 {
  "name": "alice",
- "age": "[REDACTED]"
+ "age": [REDACTED]
 }
 -- int.json --
-"[REDACTED]"
+[REDACTED]

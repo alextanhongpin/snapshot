@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 )
 
 type Runner struct {
+	filters map[string]string
 	// Filters ...
 	// Redact ...
 	// Update
@@ -107,7 +109,17 @@ func (r *Runner) save() error {
 		return nil
 	}
 
+	p := make(map[string]*regexp.Regexp)
+	for k, v := range r.filters {
+		p[v] = regexp.MustCompile(k)
+	}
+
 	// Preprocessing filters...
+	for _, d := range r.a.Files {
+		for v, k := range p {
+			d.Data = k.ReplaceAll(d.Data, []byte(v))
+		}
+	}
 
 	return cmp.Or(
 		os.MkdirAll(filepath.Dir(r.out), 0700),

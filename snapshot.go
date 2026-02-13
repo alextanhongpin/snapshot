@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -10,12 +11,14 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	gocmp "github.com/google/go-cmp/cmp"
 	"golang.org/x/tools/txtar"
 )
 
 type Runner struct {
+	update  bool
 	filters map[string]string
 	// Filters ...
 	// Redact ...
@@ -27,7 +30,23 @@ type Runner struct {
 	i   int
 }
 
-func New(t *testing.T, opts ...any) *Runner {
+type Options func(r *Runner)
+
+func Redact(patterns ...string) Options {
+	f := make(map[string]string)
+	for _, p := range patterns {
+		f[p] = `"[REDACTED]"`
+	}
+	return WithFilters(f)
+}
+
+func WithFilters(filters map[string]string) Options {
+	return func(r *Runner) {
+		r.filters = filters
+	}
+}
+
+func New(t *testing.T, opts ...Options) *Runner {
 	path := filepath.Join("testdata", t.Name()+".snap")
 	a, err := txtar.ParseFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -35,6 +54,7 @@ func New(t *testing.T, opts ...any) *Runner {
 	}
 	if a == nil {
 		a = new(txtar.Archive)
+		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
 	}
 	b := len(a.Files)
 	r := &Runner{
@@ -42,6 +62,9 @@ func New(t *testing.T, opts ...any) *Runner {
 		t:   t,
 		a:   a,
 		b:   b,
+	}
+	for _, o := range opts {
+		o(r)
 	}
 	t.Cleanup(func() {
 		if err := r.save(); err != nil {
@@ -75,15 +98,32 @@ func (r *Runner) Snap(v any, opts ...any) {
 
 	// Mismatch.
 	if prev.Name != curr.Name {
-		t.Fatalf("want %s, got %s", prev.Name, curr.Name)
+		t.Fatalf("SequenceMismatchError: want %s, got %s. Update your snapshot.", prev.Name, curr.Name)
 	}
 
 	{
+		for k, v := range r.filters {
+			re := regexp.MustCompile(k)
+			prev.Data = re.ReplaceAll(prev.Data, []byte(v))
+			curr.Data = re.ReplaceAll(curr.Data, []byte(v))
+		}
+		curr.Data = bytes.TrimSpace(curr.Data)
+		prev.Data = bytes.TrimSpace(prev.Data)
 		// Post processing filters...
-		a, erra := as[any](prev.Data)
-		b, errb := as[any](curr.Data)
+		var a, b any
+		var erra, errb error
+		if json.Valid(prev.Data) {
+			a, erra = as[any](prev.Data)
+		} else {
+			a = string(prev.Data)
+		}
+		if json.Valid(curr.Data) {
+			b, errb = as[any](curr.Data)
+		} else {
+			b = string(curr.Data)
+		}
 		if err := cmp.Or(erra, errb); err != nil {
-			t.Fatal(err)
+			t.Fatal("COMP", err)
 		}
 
 		// Conflict.
@@ -94,7 +134,7 @@ func (r *Runner) Snap(v any, opts ...any) {
 }
 
 func (r *Runner) next() (txtar.File, bool) {
-	if len(r.a.Files) > r.i {
+	if r.b > r.i {
 		defer func() {
 			r.i++
 		}()
@@ -105,7 +145,7 @@ func (r *Runner) next() (txtar.File, bool) {
 }
 
 func (r *Runner) save() error {
-	if r.b == len(r.a.Files) {
+	if !r.update && r.b == len(r.a.Files) {
 		return nil
 	}
 
@@ -115,10 +155,11 @@ func (r *Runner) save() error {
 	}
 
 	// Preprocessing filters...
-	for _, d := range r.a.Files {
+	for i, d := range r.a.Files {
 		for v, k := range p {
 			d.Data = k.ReplaceAll(d.Data, []byte(v))
 		}
+		r.a.Files[i] = d
 	}
 
 	return cmp.Or(

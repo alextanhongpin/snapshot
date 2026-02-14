@@ -55,6 +55,10 @@ func New(t *testing.T, opts ...Options) *Runner {
 	for _, o := range opts {
 		o(f)
 	}
+	if f.update {
+		a = new(txtar.Archive)
+		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	}
 	t.Cleanup(func() {
 		if err := f.save(); err != nil {
 			t.Fatal(err)

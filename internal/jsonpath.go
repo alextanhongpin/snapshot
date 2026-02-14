@@ -1,5 +1,3 @@
-// You can edit this code!
-// Click here and start typing.
 package main
 
 import (
@@ -9,39 +7,61 @@ import (
 	"strings"
 )
 
+var ErrNotFound = errors.New("not found")
+
 func main() {
 	data := map[string]any{
 		"name": map[string]any{
 			"age":     1,
 			"hobbies": []any{"1324", "2222"},
+			"meta": []any{
+				map[string]any{
+					"foo": "bar",
+					"bar": "foo",
+				},
+				map[string]any{
+					"foo": "baz",
+				},
+			},
 		},
 	}
 	fmt.Println(set(data, "name.hobbies[1]", "333333"))
 	fmt.Println(set(data, "age", 12))
 	fmt.Println(get(data, "name.hobbies[0]"))
+	fmt.Println(get(data, "name.hobbies[1]"))
+	fmt.Println(get(data, "name.age[1]"))
+	fmt.Println(get(data, "name.hobbies.car.foo"))
+	fmt.Println(set(data, "name.meta[].foo", "haha"))
 	fmt.Println(get(data, "age"))
 	fmt.Println(data)
 }
 
-func get(v any, path string) any {
-	var ok bool
-	for _, p := range parsePath(path) {
-		v, ok = getter(v, p)
-		if !ok {
-			return nil
+func get(v any, path string) (any, error) {
+	paths, err := parse(path)
+	if err != nil {
+		return nil, err
+	}
+
+	for i, p := range paths {
+		v, err = getter(v, p)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s", err, buildKey(paths[:i+1]))
 		}
 	}
 
-	return v
+	return v, nil
 }
 
 func set(v any, path string, value any) error {
-	paths := parsePath(path)
-	var ok bool
-	for _, p := range paths[:len(paths)-1] {
-		v, ok = getter(v, p)
-		if !ok {
-			return errors.New("not found")
+	paths, err := parse(path)
+	if err != nil {
+		return err
+	}
+
+	for i, p := range paths[:len(paths)-1] {
+		v, err = getter(v, p)
+		if err != nil {
+			return fmt.Errorf("%w: %s", err, buildKey(paths[:i+1]))
 		}
 	}
 
@@ -50,33 +70,49 @@ func set(v any, path string, value any) error {
 	return setter(v, last, value)
 }
 
-func getter(data any, key any) (any, bool) {
+func getter(data any, key any) (any, error) {
 	switch v := key.(type) {
 	case string:
 		m, ok := data.(map[string]any)
 		if !ok {
-			return nil, false
+			return nil, errors.New("not a map")
 		}
 		value, ok := m[v]
-		return value, ok
+		if !ok {
+			return nil, errors.New("not found")
+		}
+		return value, nil
 	case int:
 		s, ok := data.([]any)
 		if !ok {
-			return nil, false
+			return nil, errors.New("not a slice")
 		}
 		if len(s) < v {
-			return nil, false
+			return nil, errors.New("index out of range")
 		}
-
-		return s[v], true
+		return s[v], nil
+	case []int:
+		s, ok := data.([]any)
+		if !ok {
+			return nil, errors.New("not a slice")
+		}
+		return s, nil
 	default:
-		panic(errors.ErrUnsupported)
+		return nil, errors.ErrUnsupported
 	}
 }
 
 func setter(data any, key any, value any) error {
 	switch v := key.(type) {
 	case string:
+		if d, ok := data.([]any); ok {
+			for _, dd := range d {
+				if err := setter(dd, key, value); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 		m, ok := data.(map[string]any)
 		if !ok {
 			return errors.New("not a map")
@@ -89,40 +125,64 @@ func setter(data any, key any, value any) error {
 		}
 		s[v] = value
 	default:
-		return errors.New("unknown")
+		return fmt.Errorf("unknown key: %T", key)
 	}
 
 	return nil
 }
 
-func parse(key string) (string, int) {
+func split(key string) ([]any, error) {
 	i := strings.Index(key, "[")
 	j := strings.Index(key, "]")
 	if i > -1 && i < j && j == len(key)-1 {
 		a := key[:i]
 		b := key[i+1 : j]
-		n := len(b)
-		if n == 0 || n > 1 && key[0] == '0' {
-			panic("invalid")
+		if b == "" {
+			return []any{a, []int{}}, nil
 		}
-		p, err := strconv.Atoi(b)
+		n, err := strconv.Atoi(b)
 		if err != nil {
-			panic(err)
+			return nil, errors.New("invalid index")
 		}
-		return a, p
+		if strconv.Itoa(n) != b {
+			return nil, errors.New("invalid index")
+		}
+		if n < 0 {
+			return nil, errors.New("negative index")
+		}
+
+		return []any{a, n}, nil
 	}
 
-	return key, -1
+	return []any{key}, nil
 }
 
-func parsePath(path string) []any {
+func parse(path string) ([]any, error) {
 	var paths []any
-	for _, p := range strings.Split(path, ".") {
-		key, idx := parse(p)
-		paths = append(paths, key)
-		if idx != -1 {
-			paths = append(paths, idx)
+	parts := strings.Split(path, ".")
+	for i, p := range parts {
+		part, err := split(p)
+		if err != nil {
+			key := strings.Join(parts[:i+1], ".")
+			return nil, fmt.Errorf("%w: %s", err, key)
+		}
+		paths = append(paths, part...)
+	}
+
+	return paths, nil
+}
+
+func buildKey(parts []any) string {
+	var sb strings.Builder
+	for _, p := range parts {
+		switch v := p.(type) {
+		case string:
+			sb.WriteString(v)
+			sb.WriteString(".")
+		case int:
+			sb.WriteString(strconv.Itoa(v))
+			sb.WriteString(".")
 		}
 	}
-	return paths
+	return strings.TrimSuffix(sb.String(), ".")
 }

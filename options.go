@@ -1,5 +1,7 @@
 package snapshot
 
+import "github.com/alextanhongpin/snapshot/internal"
+
 type Options func(r *Runner)
 
 func WithUpdate(update bool) Options {
@@ -8,8 +10,20 @@ func WithUpdate(update bool) Options {
 	}
 }
 
-func WithFilters(filters map[string]string) Options {
+func WithFilters(m map[string]string) Options {
 	return func(r *Runner) {
-		r.filters = filters
+		r.filter = internal.NewMultiFilter(m)
+	}
+}
+
+func WithMaskFields(fields ...string) Options {
+	return func(r *Runner) {
+		r.maskFields = fields
+	}
+}
+
+func WithIgnoreFields(fields ...string) Options {
+	return func(r *Runner) {
+		r.ignoreFields = fields
 	}
 }

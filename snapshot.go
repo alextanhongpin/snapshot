@@ -8,51 +8,30 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/alextanhongpin/snapshot/internal"
 	gocmp "github.com/google/go-cmp/cmp"
 	"golang.org/x/tools/txtar"
 )
 
-type Unmarshaler interface {
-	Unmarshal([]byte, any) error
-}
-
-type Marshaler interface {
-	Marshal(any) ([]byte, error)
-}
-
-type MarshalerUnmarshaler interface {
-	Marshaler
-	Unmarshaler
+type filter interface {
+	Filter([]byte) []byte
 }
 
 type Runner struct {
-	update  bool
-	enc     MarshalerUnmarshaler
-	filters map[string]string
-	// Filters ...
-	// Redact ...
+	update       bool
+	filter       filter
+	ignoreFields []string
+	maskFields   []string
 	// Update
 	out string
 	t   *testing.T
 	a   *txtar.Archive
 	b   int
 	i   int
-}
-
-type jsonMarshalerUnmarshaler struct {
-}
-
-func (j *jsonMarshalerUnmarshaler) Marshal(v any) ([]byte, error) {
-	return json.Marshal(v)
-}
-
-func (j *jsonMarshalerUnmarshaler) Unmarshal(b []byte, v any) error {
-	return json.Unmarshal(b, v)
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
@@ -66,26 +45,26 @@ func New(t *testing.T, opts ...Options) *Runner {
 		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
 	}
 	b := len(a.Files)
-	r := &Runner{
-		enc: &jsonMarshalerUnmarshaler{},
-		out: path,
-		t:   t,
-		a:   a,
-		b:   b,
+	f := &Runner{
+		out:    path,
+		t:      t,
+		a:      a,
+		b:      b,
+		filter: internal.NewMultiFilter(nil),
 	}
 	for _, o := range opts {
-		o(r)
+		o(f)
 	}
 	t.Cleanup(func() {
-		if err := r.save(); err != nil {
+		if err := f.save(); err != nil {
 			t.Fatal(err)
 		}
 	})
-	return r
+	return f
 }
 
-func (r *Runner) Snap(v any, opts ...any) {
-	t := r.t
+func (f *Runner) Snap(v any, opts ...any) {
+	t := f.t
 	t.Helper()
 
 	b, err := json.MarshalIndent(v, "", " ")
@@ -100,9 +79,9 @@ func (r *Runner) Snap(v any, opts ...any) {
 		Name: part + ".json",
 		Data: b,
 	}
-	prev, ok := r.next()
+	prev, ok := f.next()
 	if !ok {
-		r.a.Files = append(r.a.Files, curr)
+		f.a.Files = append(f.a.Files, curr)
 		return
 	}
 
@@ -112,13 +91,8 @@ func (r *Runner) Snap(v any, opts ...any) {
 	}
 
 	{
-		for k, v := range r.filters {
-			re := regexp.MustCompile(k)
-			prev.Data = re.ReplaceAll(prev.Data, []byte(v))
-			curr.Data = re.ReplaceAll(curr.Data, []byte(v))
-		}
-		curr.Data = bytes.TrimSpace(curr.Data)
-		prev.Data = bytes.TrimSpace(prev.Data)
+		curr.Data = bytes.TrimSpace(f.filter.Filter(curr.Data))
+		prev.Data = bytes.TrimSpace(f.filter.Filter(prev.Data))
 
 		// Post processing filters...
 		a, erra := asAny(prev.Data)
@@ -127,6 +101,9 @@ func (r *Runner) Snap(v any, opts ...any) {
 			t.Fatal(err)
 		}
 
+		a = internal.Prune(a, f.ignoreFields...)
+		b = internal.Mask(b, "[REDACTED]", f.maskFields...)
+		b = internal.Prune(b, f.ignoreFields...)
 		// Conflict.
 		if diff := gocmp.Diff(b, a); diff != "" {
 			t.Fatalf("-want/+got:\n%s", diff)
@@ -134,38 +111,41 @@ func (r *Runner) Snap(v any, opts ...any) {
 	}
 }
 
-func (r *Runner) next() (txtar.File, bool) {
-	if r.b > r.i {
+func (f *Runner) next() (txtar.File, bool) {
+	if f.b > f.i {
 		defer func() {
-			r.i++
+			f.i++
 		}()
-		return r.a.Files[r.i], true
+		return f.a.Files[f.i], true
 	}
 
 	return txtar.File{}, false
 }
 
-func (r *Runner) save() error {
-	if !r.update && r.b == len(r.a.Files) {
+func (f *Runner) save() error {
+	if !f.update && f.b == len(f.a.Files) {
 		return nil
 	}
 
-	p := make(map[string]*regexp.Regexp)
-	for k, v := range r.filters {
-		p[v] = regexp.MustCompile(k)
-	}
-
 	// Preprocessing filters...
-	for i, d := range r.a.Files {
-		for v, k := range p {
-			d.Data = k.ReplaceAll(d.Data, []byte(v))
+	for i, d := range f.a.Files {
+		d.Data = f.filter.Filter(d.Data)
+		a, err := asAny(d.Data)
+		if err != nil {
+			return err
 		}
-		r.a.Files[i] = d
+		a = internal.Mask(a, "[REDACTED]", f.maskFields...)
+		b, err := json.MarshalIndent(a, "", " ")
+		if err != nil {
+			return err
+		}
+		d.Data = b
+		f.a.Files[i] = d
 	}
 
 	return cmp.Or(
-		os.MkdirAll(filepath.Dir(r.out), 0700),
-		os.WriteFile(r.out, txtar.Format(r.a), 0644),
+		os.MkdirAll(filepath.Dir(f.out), 0700),
+		os.WriteFile(f.out, txtar.Format(f.a), 0644),
 	)
 }
 
@@ -176,19 +156,4 @@ func asAny(b []byte) (any, error) {
 	var a any
 	err := json.Unmarshal(b, &a)
 	return a, err
-}
-
-type replacer struct {
-	patterns []struct {
-		re *regexp.Regexp
-		to string
-	}
-}
-
-func (r *replacer) Replace(b []byte) []byte {
-	for _, p := range r.patterns {
-		b = p.re.ReplaceAll(b, []byte(p.to))
-	}
-
-	return b
 }

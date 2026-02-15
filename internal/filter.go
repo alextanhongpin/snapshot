@@ -1,35 +1,31 @@
 package internal
 
-import "regexp"
+import (
+	"regexp"
+)
 
 type Filter struct {
-	re *regexp.Regexp
-	to string
+	replace []*regexp.Regexp
+	with    []string
+}
+
+func NewFilter(m map[string]string) *Filter {
+	replace := make([]*regexp.Regexp, 0, len(m))
+	with := make([]string, 0, len(m))
+	for k, v := range m {
+		replace = append(replace, regexp.MustCompile(k))
+		with = append(with, v)
+	}
+
+	return &Filter{
+		replace: replace,
+		with:    with,
+	}
 }
 
 func (f *Filter) Filter(b []byte) []byte {
-	return f.re.ReplaceAll(b, []byte(f.to))
-}
-
-type MultiFilter struct {
-	filters []*Filter
-}
-
-func NewMultiFilter(m map[string]string) *MultiFilter {
-	var filters []*Filter
-	for k, v := range m {
-		filters = append(filters, &Filter{
-			re: regexp.MustCompile(k),
-			to: v,
-		})
+	for i, r := range f.replace {
+		b = r.ReplaceAll(b, []byte(f.with[i]))
 	}
-	return &MultiFilter{filters: filters}
-}
-
-func (f *MultiFilter) Filter(b []byte) []byte {
-	for _, f := range f.filters {
-		b = f.Filter(b)
-	}
-
 	return b
 }

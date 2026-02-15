@@ -12,18 +12,21 @@ func WithUpdate(update bool) Options {
 
 func WithFilters(m map[string]string) Options {
 	return func(r *Runner) {
-		r.filter = internal.NewMultiFilter(m)
+		r.filter = internal.NewFilter(m)
 	}
 }
 
-func WithMaskFields(fields ...string) Options {
+func WithFormatter(f formatter) Options {
 	return func(r *Runner) {
-		r.maskFields = fields
+		r.formatter = f
 	}
 }
 
-func WithIgnoreFields(fields ...string) Options {
+func WithComparer(c comparer) Options {
 	return func(r *Runner) {
-		r.ignoreFields = fields
+		r.comparer = c
 	}
 }
+
+func WithName() {}
+func WithDir()  {}

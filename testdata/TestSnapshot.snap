@@ -1,11 +1,26 @@
-Created 2026-02-14 23:18:57
+Created 2026-02-15 11:50:10
 -- int.json --
 1
 -- string.json --
 "foo bar"
 -- User.json --
 {
- "age": 218,
+ "age": 870,
+ "friends": null,
  "name": "alice",
+ "password": "[REDACTED]"
+}
+-- User.json --
+{
+ "age": 616,
+ "friends": [
+  {
+   "age": 870,
+   "friends": null,
+   "name": "alice",
+   "password": "[REDACTED]"
+  }
+ ],
+ "name": "bob",
  "password": "[REDACTED]"
 }

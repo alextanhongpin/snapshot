@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/alextanhongpin/snapshot"
+	"github.com/alextanhongpin/snapshot/internal"
 )
 
 var (
@@ -21,22 +22,33 @@ func TestMain(m *testing.M) {
 }
 
 type User struct {
-	Name     string `json:"name"`
-	Age      int    `json:"age"`
-	Password string `json:"password"`
+	Name     string  `json:"name"`
+	Age      int     `json:"age"`
+	Password string  `json:"password"`
+	Friends  []*User `json:"friends"`
 }
 
 func TestSnapshot(t *testing.T) {
 	snap := snapshot.New(t,
-		snapshot.WithIgnoreFields("age"),
-		snapshot.WithMaskFields("password"),
 		snapshot.WithUpdate(update),
+		snapshot.WithFormatter(internal.NewJsonFormatter(
+			internal.WithMaskFields("password"),
+			internal.WithRemoveFields("age"),
+		)),
 	)
 	snap.Snap(1)
 	snap.Snap("foo bar")
-	snap.Snap(&User{
+	alice := &User{
 		Name:     "alice",
 		Age:      rand.Intn(1000),
 		Password: "123456",
-	})
+	}
+	bob := &User{
+		Name:     "bob",
+		Age:      rand.Intn(1000),
+		Password: "123456",
+		Friends:  []*User{alice},
+	}
+	snap.Snap(alice)
+	snap.Snap(bob)
 }

@@ -3,7 +3,6 @@ package snapshot
 import (
 	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,151 +12,148 @@ import (
 	"time"
 
 	"github.com/alextanhongpin/snapshot/internal"
-	gocmp "github.com/google/go-cmp/cmp"
 	"golang.org/x/tools/txtar"
+)
+
+var (
+	ErrDiff       = errors.New("diff")
+	ErrOutOfOrder = errors.New("out of order")
 )
 
 type filter interface {
 	Filter([]byte) []byte
 }
 
+type comparer interface {
+	Compare(want, got any) error
+}
+
+type formatter interface {
+	Format(v any) ([]byte, error)
+	Parse([]byte, any) error
+	Kind() string
+}
+
 type Runner struct {
-	update       bool
-	filter       filter
-	ignoreFields []string
-	maskFields   []string
-	// Update
-	out string
-	t   *testing.T
-	a   *txtar.Archive
-	b   int
-	i   int
+	archive   *txtar.Archive
+	comparer  comparer
+	dest      string
+	filter    filter
+	formatter formatter
+	offset    int
+	size      int
+	t         *testing.T
+	update    bool
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
-	path := filepath.Join("testdata", t.Name()+".snap")
-	a, err := txtar.ParseFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
-	}
-	if a == nil {
-		a = new(txtar.Archive)
-		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
-	}
-	b := len(a.Files)
-	f := &Runner{
-		out:    path,
-		t:      t,
-		a:      a,
-		b:      b,
-		filter: internal.NewMultiFilter(nil),
+	r := &Runner{
+		dest:      filepath.Join("testdata", t.Name()+".snap"),
+		t:         t,
+		comparer:  internal.NewComparer(),
+		formatter: internal.NewJsonFormatter(),
+		filter:    internal.NewFilter(nil),
 	}
 	for _, o := range opts {
-		o(f)
+		o(r)
 	}
-	if f.update {
-		a = new(txtar.Archive)
-		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
-	}
-	t.Cleanup(func() {
-		if err := f.save(); err != nil {
-			t.Fatal(err)
-		}
-	})
-	return f
-}
-
-func (f *Runner) Snap(v any, opts ...any) {
-	t := f.t
-	t.Helper()
-
-	b, err := json.MarshalIndent(v, "", " ")
+	err := r.init()
 	if err != nil {
 		t.Fatal(err)
 	}
-	parts := strings.Split(fmt.Sprintf("%T", v), ".")
-	part := parts[len(parts)-1]
-
-	// Get marshaller
-	curr := txtar.File{
-		Name: part + ".json",
-		Data: b,
-	}
-	prev, ok := f.next()
-	if !ok {
-		f.a.Files = append(f.a.Files, curr)
-		return
-	}
-
-	// Mismatch.
-	if prev.Name != curr.Name {
-		t.Fatalf("SequenceMismatchError: want %s, got %s. Update your snapshot.", prev.Name, curr.Name)
-	}
-
-	{
-		curr.Data = bytes.TrimSpace(f.filter.Filter(curr.Data))
-		prev.Data = bytes.TrimSpace(f.filter.Filter(prev.Data))
-
-		// Post processing filters...
-		a, erra := asAny(prev.Data)
-		b, errb := asAny(curr.Data)
-		if err := cmp.Or(erra, errb); err != nil {
+	t.Cleanup(func() {
+		if err := r.save(); err != nil {
 			t.Fatal(err)
 		}
+	})
+	return r
+}
 
-		a = internal.Prune(a, f.ignoreFields...)
-		b = internal.Mask(b, "[REDACTED]", f.maskFields...)
-		b = internal.Prune(b, f.ignoreFields...)
-		// Conflict.
-		if diff := gocmp.Diff(b, a); diff != "" {
-			t.Fatalf("-want/+got:\n%s", diff)
-		}
+func (r *Runner) Snap(v any) {
+	err := r.snap(v)
+	if err != nil {
+		r.t.Fatal(err)
 	}
 }
 
-func (f *Runner) next() (txtar.File, bool) {
-	if f.b > f.i {
+func (r *Runner) snap(v any) error {
+	b, err := r.formatter.Format(v)
+	if err != nil {
+		return err
+	}
+
+	curr := txtar.File{
+		Name: getTypeName(v) + "." + r.formatter.Kind(),
+		Data: bytes.TrimSpace(r.filter.Filter(b)),
+	}
+
+	prev, ok := r.next()
+	if !ok {
+		r.archive.Files = append(r.archive.Files, curr)
+		return nil
+	}
+
+	if prev.Name != curr.Name {
+		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
+	}
+
+	var want, got any
+	wantErr := r.formatter.Parse(prev.Data, &want)
+	gotErr := r.formatter.Parse(prev.Data, &got)
+	if err := cmp.Or(wantErr, gotErr); err != nil {
+		return err
+	}
+
+	return r.comparer.Compare(want, got)
+}
+
+func (r *Runner) next() (txtar.File, bool) {
+	if r.size > r.offset {
 		defer func() {
-			f.i++
+			r.offset++
 		}()
-		return f.a.Files[f.i], true
+		return r.archive.Files[r.offset], true
 	}
 
 	return txtar.File{}, false
 }
 
-func (f *Runner) save() error {
-	if !f.update && f.b == len(f.a.Files) {
+func (r *Runner) save() error {
+	ok := r.update || r.size != len(r.archive.Files)
+	if !ok {
 		return nil
 	}
 
-	// Preprocessing filters...
-	for i, d := range f.a.Files {
-		d.Data = f.filter.Filter(d.Data)
-		a, err := asAny(d.Data)
-		if err != nil {
-			return err
-		}
-		a = internal.Mask(a, "[REDACTED]", f.maskFields...)
-		b, err := json.MarshalIndent(a, "", " ")
-		if err != nil {
-			return err
-		}
-		d.Data = b
-		f.a.Files[i] = d
-	}
-
 	return cmp.Or(
-		os.MkdirAll(filepath.Dir(f.out), 0700),
-		os.WriteFile(f.out, txtar.Format(f.a), 0644),
+		// Create directory.
+		os.MkdirAll(filepath.Dir(r.dest), 0700),
+
+		// Write file.
+		os.WriteFile(r.dest, txtar.Format(r.archive), 0644),
 	)
 }
 
-func asAny(b []byte) (any, error) {
-	if !json.Valid(b) {
-		return string(b), nil
+func (r *Runner) init() error {
+	a, err := txtar.ParseFile(r.dest)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	var a any
-	err := json.Unmarshal(b, &a)
-	return a, err
+	if a == nil || r.update {
+		a = new(txtar.Archive)
+		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	}
+	r.archive = a
+	r.size = len(a.Files)
+	return nil
+}
+
+func getTypeName(v any) string {
+	if v == nil {
+		// Otherwise it will return "<nil>".
+		return "nil"
+	}
+
+	parts := strings.Split(fmt.Sprintf("%T", v), ".")
+	part := parts[len(parts)-1]
+	return part
 }

@@ -104,7 +104,7 @@ func (r *Runner) snap(v any) error {
 
 	var want, got any
 	wantErr := r.formatter.Parse(prev.Data, &want)
-	gotErr := r.formatter.Parse(prev.Data, &got)
+	gotErr := r.formatter.Parse(curr.Data, &got)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}

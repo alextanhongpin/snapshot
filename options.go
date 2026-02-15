@@ -4,9 +4,14 @@ import "github.com/alextanhongpin/snapshot/internal"
 
 type Options func(r *Runner)
 
-func WithUpdate(update bool) Options {
+func WithUpdate(updates ...bool) Options {
 	return func(r *Runner) {
-		r.update = update
+		for _, u := range updates {
+			if u {
+				r.update = u
+				break
+			}
+		}
 	}
 }
 

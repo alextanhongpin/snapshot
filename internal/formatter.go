@@ -77,7 +77,10 @@ func (f *JsonFormatter) Format(v any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	a = f.mask(a)
+	a, err = f.mask(a)
+	if err != nil {
+		return nil, err
+	}
 	if f.Pretty {
 		return json.MarshalIndent(a, "", " ")
 	}
@@ -92,7 +95,10 @@ func (f *JsonFormatter) Parse(b []byte, v any) error {
 		if err != nil {
 			return err
 		}
-		a = f.prune(a)
+		a, err = f.prune(a)
+		if err != nil {
+			return err
+		}
 		b, err = json.Marshal(a)
 		if err != nil {
 			return err
@@ -121,38 +127,50 @@ func (f *JsonFormatter) asAny(v any) (a any, err error) {
 	return
 }
 
-func (f *JsonFormatter) mask(v any) any {
+func (f *JsonFormatter) mask(v any) (any, error) {
 	mask := cmp.Or(f.Mask, defaultMask)
 
-	var fns []ReviverFunc
+	var mappers []interface {
+		mapper
+		Err() error
+	}
 	if len(f.MaskFields) > 0 {
-		fns = append(fns, FieldFunc(f.MaskFields, mask))
+		mappers = append(mappers, newFieldMapper(f.MaskFields, mask))
 	}
 	if len(f.MaskPaths) > 0 {
-		fns = append(fns, PathFunc(f.MaskPaths, mask))
-	}
-	if len(fns) == 0 {
-		return v
+		mappers = append(mappers, newPathMapper(f.MaskPaths, mask))
 	}
 
-	return Reviver(v, JoinReviverFunc(fns...))
+	for _, m := range mappers {
+		v = Reviver(v, m)
+		if err := m.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return v, nil
 }
 
 func (f *JsonFormatter) canPrune() bool {
 	return len(f.RemoveFields)+len(f.RemovePaths) > 0
 }
 
-func (f *JsonFormatter) prune(v any) any {
-	var fns []ReviverFunc
-	if len(f.RemoveFields) > 0 {
-		fns = append(fns, FieldFunc(f.RemoveFields, nil))
+func (f *JsonFormatter) prune(v any) (any, error) {
+	var mappers []interface {
+		mapper
+		Err() error
 	}
-	if len(f.RemovePaths) > 0 {
-		fns = append(fns, PathFunc(f.RemovePaths, nil))
+	if len(f.MaskFields) > 0 {
+		mappers = append(mappers, newFieldMapper(f.MaskFields, nil))
 	}
-	if len(fns) == 0 {
-		return v
+	if len(f.MaskPaths) > 0 {
+		mappers = append(mappers, newPathMapper(f.MaskPaths, nil))
 	}
 
-	return Reviver(v, JoinReviverFunc(fns...))
+	for _, m := range mappers {
+		v = Reviver(v, m)
+		if err := m.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return v, nil
 }

@@ -30,8 +30,8 @@ type comparer interface {
 
 type formatter interface {
 	Format(v any) ([]byte, error)
-	Parse([]byte, any) error
 	Kind() string
+	Parse([]byte, any) error
 }
 
 type Runner struct {
@@ -47,12 +47,14 @@ type Runner struct {
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
+	t.Helper()
+
 	r := &Runner{
-		dest:      filepath.Join("testdata", t.Name()+".snap"),
-		t:         t,
 		comparer:  internal.NewComparer(),
-		formatter: internal.NewJsonFormatter(),
+		dest:      filepath.Join("testdata", t.Name()+".snap"),
 		filter:    internal.NewFilter(nil),
+		formatter: internal.NewJsonFormatter(),
+		t:         t,
 	}
 	for _, o := range opts {
 		o(r)
@@ -62,7 +64,7 @@ func New(t *testing.T, opts ...Options) *Runner {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := r.save(); err != nil {
+		if err := r.Save(); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -70,9 +72,12 @@ func New(t *testing.T, opts ...Options) *Runner {
 }
 
 func (r *Runner) Snap(v any) {
+	t := r.t
+	t.Helper()
+
 	err := r.snap(v)
 	if err != nil {
-		r.t.Fatal(err)
+		t.Fatal(err)
 	}
 }
 
@@ -104,7 +109,12 @@ func (r *Runner) snap(v any) error {
 		return err
 	}
 
-	return r.comparer.Compare(want, got)
+	err = r.comparer.Compare(want, got)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrDiff, err)
+	}
+
+	return nil
 }
 
 func (r *Runner) next() (txtar.File, bool) {
@@ -118,7 +128,7 @@ func (r *Runner) next() (txtar.File, bool) {
 	return txtar.File{}, false
 }
 
-func (r *Runner) save() error {
+func (r *Runner) Save() error {
 	ok := r.update || r.size != len(r.archive.Files)
 	if !ok {
 		return nil
@@ -133,6 +143,10 @@ func (r *Runner) save() error {
 	)
 }
 
+func (r *Runner) Path() string {
+	return r.dest
+}
+
 func (r *Runner) init() error {
 	a, err := txtar.ParseFile(r.dest)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -144,6 +158,7 @@ func (r *Runner) init() error {
 	}
 	r.archive = a
 	r.size = len(a.Files)
+
 	return nil
 }
 

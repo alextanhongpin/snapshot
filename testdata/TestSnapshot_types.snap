@@ -1,0 +1,21 @@
+Created 2026-02-15 17:01:18
+-- int.json --
+1
+-- float64.json --
+2.3
+-- bool.json --
+true
+-- bool.json --
+false
+-- string.json --
+"hello world"
+-- []int.json --
+[
+ 1,
+ 2,
+ 3
+]
+-- map[string]interface {}.json --
+{
+ "foo": "bar"
+}

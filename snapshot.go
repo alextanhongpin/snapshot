@@ -133,6 +133,8 @@ func (r *Runner) Save() error {
 	if !ok {
 		return nil
 	}
+	r.size = len(r.archive.Files)
+	r.update = false
 
 	return cmp.Or(
 		// Create directory.

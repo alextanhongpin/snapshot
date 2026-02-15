@@ -104,6 +104,7 @@ func (f *JsonFormatter) Parse(b []byte, v any) error {
 			return err
 		}
 	}
+
 	return json.Unmarshal(b, &v)
 }
 
@@ -159,11 +160,11 @@ func (f *JsonFormatter) prune(v any) (any, error) {
 		mapper
 		Err() error
 	}
-	if len(f.MaskFields) > 0 {
-		mappers = append(mappers, newFieldMapper(f.MaskFields, nil))
+	if len(f.RemoveFields) > 0 {
+		mappers = append(mappers, newFieldMapper(f.RemoveFields, nil))
 	}
-	if len(f.MaskPaths) > 0 {
-		mappers = append(mappers, newPathMapper(f.MaskPaths, nil))
+	if len(f.RemovePaths) > 0 {
+		mappers = append(mappers, newPathMapper(f.RemovePaths, nil))
 	}
 
 	for _, m := range mappers {

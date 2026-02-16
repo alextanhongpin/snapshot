@@ -5,6 +5,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,33 +34,24 @@ type comparer interface {
 type formatter interface {
 	Format(v any) ([]byte, error)
 	Kind() string
-	Parse([]byte, any) error
+	Parse([]byte) (any, error)
 }
 
 type Runner struct {
-	archive   *txtar.Archive
-	comparer  comparer
-	dest      string
-	filter    filter
-	formatter formatter
-	offset    int
-	size      int
-	t         *testing.T
-	update    bool
+	options  *options
+	dest     string
+	received *txtar.Archive
+	snapshot *txtar.Archive
+	t        *testing.T
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
 	t.Helper()
 
 	r := &Runner{
-		comparer:  internal.NewComparer(),
-		dest:      filepath.Join("testdata", t.Name()+".snap"),
-		filter:    internal.NewFilter(nil),
-		formatter: internal.NewJsonFormatter(),
-		t:         t,
-	}
-	for _, o := range opts {
-		o(r)
+		options: NewOptions().apply(opts...),
+		dest:    filepath.Join("testdata", t.Name()+".snap"),
+		t:       t,
 	}
 	err := r.init()
 	if err != nil {
@@ -71,45 +65,90 @@ func New(t *testing.T, opts ...Options) *Runner {
 	return r
 }
 
-func (r *Runner) Snap(v any) {
+func (r *Runner) Snap(v any, opts ...Options) {
 	t := r.t
 	t.Helper()
 
-	err := r.snap(v)
+	err := r.snap(v, r.options.Clone().apply(opts...))
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (r *Runner) snap(v any) error {
-	b, err := r.formatter.Format(v)
+func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
+	opt := runner.options.Clone().apply(opts...)
+	fn := func(w http.ResponseWriter, r *http.Request) error {
+		rb, err := internal.ReadRequestBody(r)
+		if err != nil {
+			return err
+		}
+
+		next.ServeHTTP(w, r)
+		r.Body = io.NopCloser(bytes.NewReader(rb))
+
+		rr, ok := w.(*httptest.ResponseRecorder)
+		if !ok {
+			return errors.New("not *httptest.ResponseRecorder")
+		}
+		resp := rr.Result()
+		resp.Request = r
+
+		_, err = internal.ReadResponseBody(resp)
+		if err != nil {
+			return err
+		}
+
+		jsonFormatter := opt.Formatter().(*internal.JsonFormatter)
+		return cmp.Or(
+			runner.snap(r, opt.Clone().apply(WithName("request"), WithFormatter(internal.NewRequestFormatter(jsonFormatter)))),
+			runner.snap(resp, opt.Clone().apply(WithName("response"), WithFormatter(internal.NewResponseFormatter(jsonFormatter)))),
+			jsonFormatter.Err(),
+		)
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t := runner.t
+		if err := fn(w, r); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func (r *Runner) snap(v any, opts *options) error {
+	opt := cmp.Or(opts, r.options)
+	name := cmp.Or(opt.name, getTypeName(v))
+	comparer := opt.Comparer()
+	formatter := opt.Formatter()
+	filter := opt.Filter()
+
+	b, err := formatter.Format(v)
 	if err != nil {
 		return err
 	}
 
 	curr := txtar.File{
-		Name: getTypeName(v) + "." + r.formatter.Kind(),
-		Data: bytes.TrimSpace(r.filter.Filter(b)),
+		Name: name + "." + formatter.Kind(),
+		Data: bytes.TrimSpace(filter.Filter(b)),
 	}
 
-	prev, ok := r.next()
-	if !ok {
-		r.archive.Files = append(r.archive.Files, curr)
+	i := len(r.received.Files)
+	r.received.Files = append(r.received.Files, curr)
+	if len(r.snapshot.Files) < len(r.received.Files) {
 		return nil
 	}
 
+	prev := r.snapshot.Files[i]
 	if prev.Name != curr.Name {
 		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
-	var want, got any
-	wantErr := r.formatter.Parse(prev.Data, &want)
-	gotErr := r.formatter.Parse(curr.Data, &got)
+	want, wantErr := formatter.Parse(prev.Data)
+	got, gotErr := formatter.Parse(curr.Data)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}
 
-	err = r.comparer.Compare(want, got)
+	err = comparer.Compare(want, got)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrDiff, err)
 	}
@@ -117,31 +156,26 @@ func (r *Runner) snap(v any) error {
 	return nil
 }
 
-func (r *Runner) next() (txtar.File, bool) {
-	if r.size > r.offset {
-		defer func() {
-			r.offset++
-		}()
-		return r.archive.Files[r.offset], true
-	}
-
-	return txtar.File{}, false
-}
-
 func (r *Runner) Save() error {
-	ok := r.update || r.size != len(r.archive.Files)
+	snap, recv := len(r.snapshot.Files), len(r.received.Files)
+	ok := r.options.update || snap < recv
 	if !ok {
 		return nil
 	}
-	r.size = len(r.archive.Files)
-	r.update = false
+
+	for range recv - snap {
+		r.snapshot.Files = append(r.snapshot.Files, r.received.Files[snap])
+		snap++
+	}
+
+	r.options.update = false
 
 	return cmp.Or(
 		// Create directory.
 		os.MkdirAll(filepath.Dir(r.dest), 0700),
 
 		// Write file.
-		os.WriteFile(r.dest, txtar.Format(r.archive), 0644),
+		os.WriteFile(r.dest, txtar.Format(r.snapshot), 0644),
 	)
 }
 
@@ -149,17 +183,25 @@ func (r *Runner) Path() string {
 	return r.dest
 }
 
+func newTxtar(comment []byte) *txtar.Archive {
+	a := new(txtar.Archive)
+	a.Comment = comment
+	return a
+}
+
 func (r *Runner) init() error {
 	a, err := txtar.ParseFile(r.dest)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if a == nil || r.update {
-		a = new(txtar.Archive)
-		a.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+
+	comment := fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	if a == nil || r.options.update {
+		a = newTxtar(comment)
 	}
-	r.archive = a
-	r.size = len(a.Files)
+
+	r.snapshot = a
+	r.received = newTxtar(comment)
 
 	return nil
 }

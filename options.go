@@ -1,37 +1,178 @@
 package snapshot
 
-import "github.com/alextanhongpin/snapshot/internal"
+import (
+	"slices"
 
-type Options func(r *Runner)
+	"github.com/alextanhongpin/snapshot/internal"
+)
 
-func WithUpdate(updates ...bool) Options {
-	return func(r *Runner) {
-		for _, u := range updates {
-			if u {
-				r.update = u
-				break
-			}
-		}
+var (
+	NewJsonFormatter = internal.NewJsonFormatter
+	NewComparer      = internal.NewComparer
+)
+
+type options struct {
+	comparer  comparer
+	filter    filter
+	formatter formatter
+
+	// Options.
+	color        bool
+	filters      []string
+	ignoreFields []string
+	ignorePaths  []string
+	mask         string
+	maskFields   []string
+	maskPaths    []string
+	name         string
+	pretty       bool
+	update       bool
+}
+
+func NewOptions() *options {
+	return &options{
+		pretty: true,
+		color:  true,
+		mask:   "[REDACTED]",
 	}
 }
 
-func WithFilters(m map[string]string) Options {
-	return func(r *Runner) {
-		r.filter = internal.NewFilter(m)
+func (o *options) Clone() *options {
+	return &options{
+		comparer:  o.comparer,
+		filter:    o.filter,
+		formatter: o.formatter,
+
+		color:        o.color,
+		filters:      slices.Clone(o.filters),
+		ignoreFields: slices.Clone(o.ignoreFields),
+		ignorePaths:  slices.Clone(o.ignorePaths),
+		mask:         o.mask,
+		maskFields:   slices.Clone(o.maskFields),
+		maskPaths:    slices.Clone(o.maskPaths),
+		name:         o.name,
+		pretty:       o.pretty,
+		update:       o.update,
+	}
+}
+
+func (o *options) Filter() filter {
+	if o.filter != nil {
+		return o.filter
+	}
+
+	f := internal.NewFilter()
+	for i := 0; i < len(o.filters); i += 2 {
+		f = f.Add(o.filters[i], o.filters[i+1])
+	}
+
+	return f
+}
+
+func (o *options) Comparer() comparer {
+	if o.comparer != nil {
+		return o.comparer
+	}
+
+	return internal.NewComparer().
+		IgnoreFields(o.ignoreFields...).
+		IgnorePaths(o.ignorePaths...).
+		Color(o.color)
+}
+
+func (o *options) Formatter() formatter {
+	if o.formatter != nil {
+		return o.formatter
+	}
+
+	return internal.NewJsonFormatter().
+		MaskFields(o.maskFields...).
+		MaskPaths(o.maskPaths...).
+		Mask(o.mask).
+		Pretty(o.pretty)
+}
+
+func (o *options) apply(opts ...Options) *options {
+	for _, opt := range opts {
+		opt(o)
+	}
+	return o
+}
+
+type Options func(*options)
+
+func WithUpdate(update bool) Options {
+	return func(o *options) {
+		o.update = update
+	}
+}
+
+func WithFilters(filters ...string) Options {
+	return func(o *options) {
+		if len(filters)%2 != 0 {
+			panic("invalid filters length")
+		}
+
+		o.filters = filters
 	}
 }
 
 func WithFormatter(f formatter) Options {
-	return func(r *Runner) {
-		r.formatter = f
+	return func(o *options) {
+		o.formatter = f
 	}
 }
 
 func WithComparer(c comparer) Options {
-	return func(r *Runner) {
-		r.comparer = c
+	return func(o *options) {
+		o.comparer = c
 	}
 }
 
-func WithName() {}
-func WithDir()  {}
+func WithName(name string) Options {
+	return func(o *options) {
+		o.name = name
+	}
+}
+
+func WithIgnoreFields(fields ...string) Options {
+	return func(o *options) {
+		o.ignoreFields = fields
+	}
+}
+
+func WithIgnorePaths(paths ...string) Options {
+	return func(o *options) {
+		o.ignorePaths = paths
+	}
+}
+
+func WithMaskFields(fields ...string) Options {
+	return func(o *options) {
+		o.maskFields = fields
+	}
+}
+
+func WithMaskPaths(paths ...string) Options {
+	return func(o *options) {
+		o.maskPaths = paths
+	}
+}
+
+func WithMask(mask string) Options {
+	return func(o *options) {
+		o.mask = mask
+	}
+}
+
+func WithPretty(pretty bool) Options {
+	return func(o *options) {
+		o.pretty = pretty
+	}
+}
+
+func WithColor(color bool) Options {
+	return func(o *options) {
+		o.color = color
+	}
+}

@@ -1,70 +1,47 @@
 package internal
 
 import (
-	"cmp"
 	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
 )
 
 var defaultMask = "[REDACTED]"
 
-type JsonFormatterOptions func(*JsonFormatter)
-
-func WithPretty(pretty bool) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.Pretty = pretty
-	}
-}
-
-func WithRemovePaths(paths ...string) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.RemovePaths = paths
-	}
-}
-
-func WithRemoveFields(fields ...string) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.RemoveFields = fields
-	}
-}
-
-func WithMaskPaths(paths ...string) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.MaskPaths = paths
-	}
-}
-
-func WithMaskFields(fields ...string) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.MaskFields = fields
-	}
-}
-
-func WithMask(mask string) JsonFormatterOptions {
-	return func(f *JsonFormatter) {
-		f.Mask = mask
-	}
-}
-
 type JsonFormatter struct {
-	Mask         string
-	MaskFields   []string
-	MaskPaths    []string
-	Pretty       bool
-	RemoveFields []string
-	RemovePaths  []string
+	mask       string
+	maskFields []string
+	maskPaths  []string
+	pretty     bool
+	masked     map[string]struct{}
 }
 
-func NewJsonFormatter(opts ...JsonFormatterOptions) *JsonFormatter {
-	f := &JsonFormatter{
-		Pretty: true,
+func NewJsonFormatter() *JsonFormatter {
+	return &JsonFormatter{
+		pretty: true,
+		masked: make(map[string]struct{}),
+		mask:   defaultMask,
 	}
-	return f.Apply(opts...)
 }
 
-func (f *JsonFormatter) Apply(opts ...JsonFormatterOptions) *JsonFormatter {
-	for _, o := range opts {
-		o(f)
-	}
+func (f *JsonFormatter) Pretty(pretty bool) *JsonFormatter {
+	f.pretty = pretty
+	return f
+}
+
+func (f *JsonFormatter) Mask(mask string) *JsonFormatter {
+	f.mask = mask
+	return f
+}
+
+func (f *JsonFormatter) MaskPaths(paths ...string) *JsonFormatter {
+	f.maskPaths = paths
+	return f
+}
+
+func (f *JsonFormatter) MaskFields(fields ...string) *JsonFormatter {
+	f.maskFields = fields
 	return f
 }
 
@@ -73,49 +50,54 @@ func (f *JsonFormatter) Kind() string {
 }
 
 func (f *JsonFormatter) Format(v any) ([]byte, error) {
-	a, err := f.asAny(v)
+	a, err := asAny(v)
 	if err != nil {
 		return nil, err
 	}
-	a, err = f.mask(a)
-	if err != nil {
-		return nil, err
-	}
-	if f.Pretty {
-		return json.MarshalIndent(a, "", " ")
+
+	a = Reviver(a, f.maskFunc)
+
+	if f.pretty {
+		return json.MarshalIndent(a, "", "  ")
 	}
 
 	return json.Marshal(a)
 }
 
-func (f *JsonFormatter) Parse(b []byte, v any) error {
-	if f.canPrune() {
-		var a any
-		err := json.Unmarshal(b, &a)
-		if err != nil {
-			return err
-		}
-		a, err = f.prune(a)
-		if err != nil {
-			return err
-		}
-		b, err = json.Marshal(a)
-		if err != nil {
-			return err
-		}
-	}
-
-	return json.Unmarshal(b, &v)
+func (f *JsonFormatter) Parse(b []byte) (any, error) {
+	var a any
+	err := json.Unmarshal(b, &a)
+	return a, err
 }
 
-func (f *JsonFormatter) asAny(v any) (a any, err error) {
+func (f *JsonFormatter) maskFunc(key string, value any) any {
+	if slices.Contains(f.maskPaths, key) {
+		f.masked[key] = struct{}{}
+		return f.mask
+	}
+
+	parts := strings.Split(key, ".")
+	field := parts[len(parts)-1]
+	if slices.Contains(f.maskFields, field) {
+		f.masked[field] = struct{}{}
+		return f.mask
+	}
+
+	return value
+}
+
+func asAny(v any) (a any, err error) {
 	switch t := v.(type) {
 	case []byte:
+		if !json.Valid(t) {
+			return t, nil
+		}
 		err = json.Unmarshal(t, &a)
 	case json.RawMessage:
+		if !json.Valid(t) {
+			return t, nil
+		}
 		err = json.Unmarshal(t, &a)
-	case map[string]any:
-		a = t
 	default:
 		var b []byte
 		b, err = json.Marshal(t)
@@ -128,50 +110,16 @@ func (f *JsonFormatter) asAny(v any) (a any, err error) {
 	return
 }
 
-func (f *JsonFormatter) mask(v any) (any, error) {
-	mask := cmp.Or(f.Mask, defaultMask)
-
-	var mappers []interface {
-		mapper
-		Err() error
-	}
-	if len(f.MaskFields) > 0 {
-		mappers = append(mappers, newFieldMapper(f.MaskFields, mask))
-	}
-	if len(f.MaskPaths) > 0 {
-		mappers = append(mappers, newPathMapper(f.MaskPaths, mask))
-	}
-
-	for _, m := range mappers {
-		v = Reviver(v, m)
-		if err := m.Err(); err != nil {
-			return nil, err
+func (f *JsonFormatter) Err() error {
+	var skipped []string
+	keys := append(f.maskFields, f.maskPaths...)
+	for _, k := range keys {
+		if _, ok := f.masked[k]; !ok {
+			skipped = append(skipped, k)
 		}
 	}
-	return v, nil
-}
-
-func (f *JsonFormatter) canPrune() bool {
-	return len(f.RemoveFields)+len(f.RemovePaths) > 0
-}
-
-func (f *JsonFormatter) prune(v any) (any, error) {
-	var mappers []interface {
-		mapper
-		Err() error
+	if len(skipped) > 0 {
+		return fmt.Errorf("%w: %v", ErrNotFound, skipped)
 	}
-	if len(f.RemoveFields) > 0 {
-		mappers = append(mappers, newFieldMapper(f.RemoveFields, nil))
-	}
-	if len(f.RemovePaths) > 0 {
-		mappers = append(mappers, newPathMapper(f.RemovePaths, nil))
-	}
-
-	for _, m := range mappers {
-		v = Reviver(v, m)
-		if err := m.Err(); err != nil {
-			return nil, err
-		}
-	}
-	return v, nil
+	return nil
 }

@@ -2,13 +2,17 @@ package snapshot_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
+	"io"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/alextanhongpin/snapshot"
-	"github.com/alextanhongpin/snapshot/internal"
 )
 
 var update bool
@@ -40,7 +44,7 @@ func TestSnapshot_types(t *testing.T) {
 func TestSnapshot_update(t *testing.T) {
 	values := []string{"hello", "world"}
 	for _, v := range values {
-		s := snapshot.New(t, snapshot.WithUpdate(update, true))
+		s := snapshot.New(t, snapshot.WithUpdate(update || true))
 		s.Snap(v)
 		err := s.Save()
 		if err != nil {
@@ -63,9 +67,7 @@ func TestSnapshot_update(t *testing.T) {
 }
 
 func TestSnapshot_WithFilter(t *testing.T) {
-	s := snapshot.New(t, snapshot.WithFilters(map[string]string{
-		`(The password is)\s+(\w+)`: "$1 [REDACTED]",
-	}))
+	s := snapshot.New(t, snapshot.WithFilters(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
 	s.Snap("The password is 123456")
 }
 
@@ -74,9 +76,7 @@ func TestSnapshot_WithMaskFields(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithFormatter(
-		internal.NewJsonFormatter(internal.WithMaskFields("password")),
-	))
+	s := snapshot.New(t, snapshot.WithMaskFields("password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -88,38 +88,85 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithFormatter(
-		internal.NewJsonFormatter(internal.WithMaskPaths("friends[].password")),
-	))
+	s := snapshot.New(t, snapshot.WithMaskPaths("friends[].password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
 	})
 }
 
-func TestSnapshot_WithRemoveFields(t *testing.T) {
+func TestSnapshot_WithIgnoreFields(t *testing.T) {
 	type User struct {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithFormatter(
-		internal.NewJsonFormatter(internal.WithRemoveFields("id")),
-	))
+	s := snapshot.New(t, snapshot.WithIgnoreFields("id"))
 	s.Snap(&User{
-		ID:      rand.Intn(1000),
-		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		ID:      10 + rand.Intn(90), // Ensure content length won't change (2 characters).
+		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
 	})
 }
 
-func TestSnapshot_WithRemovePaths(t *testing.T) {
+func TestSnapshot_WithIgnorePaths(t *testing.T) {
 	type User struct {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithFormatter(
-		internal.NewJsonFormatter(internal.WithRemovePaths("friends[].id")),
-	))
+	s := snapshot.New(t, snapshot.WithIgnorePaths("friends[].id"))
 	s.Snap(&User{
-		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
 	})
+}
+
+func TestHTTP(t *testing.T) {
+	type Request struct {
+		ID       int    `json:"id"`
+		Password string `json:"password"`
+	}
+
+	type Response struct {
+		Token     string    `json:"token"`
+		Created   time.Time `json:"created"`
+		ExpiresIn float64   `json:"expiresIn"`
+	}
+
+	b, err := json.Marshal(&Request{
+		ID:       10 + rand.Intn(90),
+		Password: "secret",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/tokens?z=last&a=first&limit=10&offset=20", bytes.NewReader(b))
+	r.Header.Set("Authorization", "Bearer xyz")
+	wr := httptest.NewRecorder()
+
+	h := func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("Request:", string(b))
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(&Response{
+			Created:   time.Now(),
+			Token:     "some-token",
+			ExpiresIn: (10 * time.Second).Seconds(),
+		})
+	}
+
+	s := snapshot.New(t,
+		snapshot.WithIgnoreFields("id", "created"),
+		snapshot.WithMaskFields("password", "token"),
+		snapshot.WithMaskPaths("request.header.Authorization[]"),
+	)
+	s.HTTP(http.HandlerFunc(h)).ServeHTTP(wr, r)
+
+	w := wr.Result()
+	b, err = io.ReadAll(w.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("Response:", string(b))
+	t.Log(w.Status)
 }

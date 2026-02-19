@@ -35,16 +35,16 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 		}
 
 		o := opt.build()
-		ro := o.Clone().apply(WithName("request"))
-		wo := o.Clone().apply(WithName("response"))
 		return cmp.Or(
-			runner.snap(internal.NewRequest(r), ro),
-			runner.snap(internal.NewResponse(resp), wo),
+			runner.snap(internal.NewRequest(r), o),
+			runner.snap(internal.NewResponse(resp), o),
 		)
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t := runner.t
+		t.Helper()
+
 		if err := fn(w, r); err != nil {
 			t.Fatal(err)
 		}

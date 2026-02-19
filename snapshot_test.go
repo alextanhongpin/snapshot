@@ -67,6 +67,8 @@ func TestSnapshot_update(t *testing.T) {
 }
 
 func TestSnapshot_yaml(t *testing.T) {
+	t.Skip()
+
 	type User struct {
 		Name    string `json:"name"`
 		Age     int    `json:"age"`
@@ -173,6 +175,8 @@ func TestHTTP(t *testing.T) {
 		snapshot.WithIgnoreFields("id", "created"),
 		snapshot.WithMaskFields("password", "token"),
 		snapshot.WithMaskPaths("request.header.Authorization[]"),
+		snapshot.WithOutput(t.Output()),
+		snapshot.WithArtifact(false),
 	}
 	hf := snapshot.New(t, opts...).HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)

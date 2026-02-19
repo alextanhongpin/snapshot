@@ -33,7 +33,7 @@ type formatter interface {
 }
 
 type parser interface {
-	Parse([]byte) (any, error)
+	Parse(kind string, b []byte) (any, error)
 }
 
 type transformer interface {
@@ -122,6 +122,13 @@ func (r *Runner) snap(v any, opts *options) error {
 		Data: bytes.TrimSpace(filter.Filter(b)),
 	}
 
+	if opts.writer != nil {
+		_, err := opts.writer.Write(append(curr.Data, '\n'))
+		if err != nil {
+			return err
+		}
+	}
+
 	i := len(r.received.Files)
 	r.received.Files = append(r.received.Files, curr)
 	if len(r.snapshot.Files) < len(r.received.Files) {
@@ -133,15 +140,8 @@ func (r *Runner) snap(v any, opts *options) error {
 		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
-	var want, got any
-	var wantErr, gotErr error
-	if p, ok := v.(parser); ok {
-		want, wantErr = p.Parse(prev.Data)
-		got, gotErr = p.Parse(curr.Data)
-	} else {
-		want, wantErr = parse.Parse(prev.Data)
-		got, gotErr = parse.Parse(curr.Data)
-	}
+	want, wantErr := parse.Parse(kind, prev.Data)
+	got, gotErr := parse.Parse(kind, curr.Data)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}
@@ -150,6 +150,20 @@ func (r *Runner) snap(v any, opts *options) error {
 }
 
 func (r *Runner) Save() error {
+	if r.options.artifact {
+		dest := r.t.ArtifactDir() + r.t.Name() + ".snap"
+		err := cmp.Or(
+			// Create directory.
+			os.MkdirAll(filepath.Dir(dest), 0700),
+
+			// Write file.
+			os.WriteFile(dest, txtar.Format(r.snapshot), 0644),
+		)
+		if err != nil {
+			return err
+		}
+	}
+
 	snap, recv := len(r.snapshot.Files), len(r.received.Files)
 	ok := r.options.update || snap < recv
 	if !ok {

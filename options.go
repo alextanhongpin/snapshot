@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"io"
 	"slices"
 
 	"github.com/alextanhongpin/snapshot/internal"
@@ -18,8 +19,10 @@ type options struct {
 	formatter formatter
 	masker    transformer
 	parser    parser
+	writer    io.Writer
 
 	// Options.
+	artifact     bool
 	color        bool
 	filters      []string
 	ignoreFields []string
@@ -47,6 +50,7 @@ func (o *options) Clone() *options {
 		filter:    o.filter,
 		formatter: o.formatter,
 		masker:    o.masker,
+		writer:    o.writer,
 
 		color:        o.color,
 		filters:      slices.Clone(o.filters),
@@ -219,5 +223,17 @@ func WithPretty(pretty bool) Options {
 func WithColor(color bool) Options {
 	return func(o *options) {
 		o.color = color
+	}
+}
+
+func WithOutput(w io.Writer) Options {
+	return func(o *options) {
+		o.writer = w
+	}
+}
+
+func WithArtifact(artifact bool) Options {
+	return func(o *options) {
+		o.artifact = artifact
 	}
 }

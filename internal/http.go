@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -13,7 +12,6 @@ import (
 
 type impl interface {
 	formattable
-	parser
 	json.Marshaler
 	json.Unmarshaler
 }
@@ -37,15 +35,7 @@ func (r *Request) Format() ([]byte, string, error) {
 		return nil, "", err
 	}
 
-	return b, "http", nil
-}
-
-func (req *Request) Parse(b []byte) (any, error) {
-	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
-	if err != nil {
-		return nil, err
-	}
-	return asAny(NewRequest(r))
+	return b, "request.http", nil
 }
 
 type requestJSON struct {
@@ -115,16 +105,7 @@ func (r *Response) Format() ([]byte, string, error) {
 		return nil, "", err
 	}
 
-	return b, "http", nil
-}
-
-func (r *Response) Parse(b []byte) (any, error) {
-	w, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return asAny(NewResponse(w))
+	return b, "response.http", nil
 }
 
 type responseJSON struct {

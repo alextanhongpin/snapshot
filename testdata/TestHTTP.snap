@@ -1,20 +1,20 @@
-Created 2026-02-18 10:31:32
--- request.http --
+Created 2026-02-19 14:31:57
+-- Request.request.http --
 POST /tokens?a=first&limit=10&offset=20&z=last HTTP/1.1
 Host: example.com
 Authorization: [REDACTED]
 Content-Length: 42
 
 {
-  "id": 21,
+  "id": 23,
   "password": "[REDACTED]"
 }
--- response.http --
+-- Response.response.http --
 HTTP/1.1 201 Created
 Connection: close
 
 {
-  "created": "2026-02-18T10:31:32.283791+08:00",
+  "created": "2026-02-19T14:31:57.584721+08:00",
   "expiresIn": 10,
   "token": "[REDACTED]"
 }

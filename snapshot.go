@@ -52,7 +52,6 @@ type Runner struct {
 
 func New(t *testing.T, opts ...Options) *Runner {
 	t.Helper()
-
 	r := &Runner{
 		options: NewOptions().apply(opts...),
 		dest:    filepath.Join("testdata", t.Name()+".snap"),
@@ -71,6 +70,7 @@ func New(t *testing.T, opts ...Options) *Runner {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		t.Helper()
 		if err := r.Err(); err != nil {
 			t.Fatal(err)
 		}
@@ -83,9 +83,24 @@ func New(t *testing.T, opts ...Options) *Runner {
 
 func (r *Runner) Err() error {
 	return cmp.Or(
+		r.removedErr(),
 		r.visitErr("mask", r.masked),
 		r.visitErr("ignore", r.ignored),
 	)
+}
+
+func (r *Runner) removedErr() error {
+	snap := len(r.snapshot.Files)
+	recv := len(r.received.Files)
+	if snap > recv {
+		archive := &txtar.Archive{
+			Comment: []byte("Additional snapshot found"),
+			Files:   r.snapshot.Files[recv:],
+		}
+		b := txtar.Format(archive)
+		return errors.New(string(b))
+	}
+	return nil
 }
 
 func (r *Runner) visitErr(label string, m map[string]bool) error {

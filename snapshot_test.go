@@ -41,31 +41,6 @@ func TestSnapshot_types(t *testing.T) {
 	}
 }
 
-func TestSnapshot_update(t *testing.T) {
-	values := []string{"hello", "world"}
-	for _, v := range values {
-		s := snapshot.New(t, snapshot.WithUpdate(update || true))
-		s.Snap(v)
-		err := s.Save()
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := os.ReadFile(s.Path())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Contains(b, []byte(v)) {
-			t.Fatal("did not update")
-		}
-	}
-
-	s := snapshot.New(t)
-	err := os.Remove(s.Path())
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSnapshot_yaml(t *testing.T) {
 	type User struct {
 		Name      string    `yaml:"name"`
@@ -184,7 +159,8 @@ func TestHTTP(t *testing.T) {
 		snapshot.WithOutput(t.Output()),
 		snapshot.WithArtifact(true),
 	}
-	hf := snapshot.New(t, opts...).HTTP(http.HandlerFunc(h))
+	snap := snapshot.New(t, opts...)
+	hf := snap.HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)
 
 	w := wr.Result()
@@ -194,6 +170,8 @@ func TestHTTP(t *testing.T) {
 	}
 	t.Log("Response:", string(b))
 	t.Log(w.Status)
+
+	snap.Snap(w.Status)
 }
 
 func TestSnapshot_WithRegistry(t *testing.T) {

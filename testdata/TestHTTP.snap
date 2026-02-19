@@ -18,3 +18,5 @@ Connection: close
   "expiresIn": 10,
   "token": "[REDACTED]"
 }
+-- string.json --
+"201 Created"

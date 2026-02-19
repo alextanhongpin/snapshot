@@ -147,12 +147,7 @@ func (r *Runner) snap(v any, opts *options) error {
 		return err
 	}
 
-	err = comparer.Compare(want, got)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrDiff, err)
-	}
-
-	return nil
+	return comparer.Compare(want, got)
 }
 
 func (r *Runner) Save() error {

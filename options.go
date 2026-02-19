@@ -12,10 +12,11 @@ var (
 )
 
 type options struct {
-	comparer     comparer
-	filter       filter
-	formatter    formatter
-	transformers []transformer
+	comparer  comparer
+	filter    filter
+	formatter formatter
+	masker    transformer
+	parser    parser
 
 	// Options.
 	color        bool
@@ -40,10 +41,10 @@ func NewOptions() *options {
 
 func (o *options) Clone() *options {
 	return &options{
-		comparer:     o.comparer,
-		filter:       o.filter,
-		formatter:    o.formatter,
-		transformers: o.transformers,
+		comparer:  o.comparer,
+		filter:    o.filter,
+		formatter: o.formatter,
+		masker:    o.masker,
 
 		color:        o.color,
 		filters:      slices.Clone(o.filters),
@@ -91,17 +92,33 @@ func (o *options) Formatter() formatter {
 		Pretty(o.pretty)
 }
 
-func (o *options) Transformers() []transformer {
-	if len(o.maskFields)+len(o.maskPaths) > 0 {
-		o.transformers = append(o.transformers,
-			internal.NewMasker().
-				Fields(o.maskFields...).
-				Paths(o.maskPaths...).
-				Mask(o.mask),
-		)
+func (o *options) Parser() parser {
+	if o.parser != nil {
+		return o.parser
 	}
 
-	return o.transformers
+	return internal.NewAnyParser()
+}
+
+func (o *options) Transformer() transformer {
+	if o.masker != nil {
+		return o.masker
+	}
+
+	return internal.NewMasker().
+		Fields(o.maskFields...).
+		Paths(o.maskPaths...).
+		Mask(o.mask)
+}
+
+func (o *options) build() *options {
+	opt := o.Clone()
+	opt.comparer = opt.Comparer()
+	opt.formatter = opt.Formatter()
+	opt.filter = opt.Filter()
+	opt.masker = opt.Transformer()
+	opt.parser = opt.Parser()
+	return opt
 }
 
 func (o *options) apply(opts ...Options) *options {
@@ -138,6 +155,12 @@ func WithFormatter(f formatter) Options {
 func WithComparer(c comparer) Options {
 	return func(o *options) {
 		o.comparer = c
+	}
+}
+
+func WithParser(p parser) Options {
+	return func(o *options) {
+		o.parser = p
 	}
 }
 

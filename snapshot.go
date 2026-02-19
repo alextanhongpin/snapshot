@@ -32,8 +32,10 @@ type comparer interface {
 }
 
 type formatter interface {
-	Format(v any) ([]byte, error)
-	Kind() string
+	Format(v any) ([]byte, string, error)
+}
+
+type parser interface {
 	Parse([]byte) (any, error)
 }
 
@@ -73,7 +75,8 @@ func (r *Runner) Snap(v any, opts ...Options) {
 	t := r.t
 	t.Helper()
 
-	err := r.snap(v, r.options.Clone().apply(opts...))
+	opt := r.options.Clone().apply(opts...).build()
+	err := r.snap(v, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,9 +105,14 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 			return err
 		}
 
+		o := opt.build()
+		masker := o.masker.(*internal.Masker)
+		ro := o.Clone().apply(WithName("request"))
+		wo := o.Clone().apply(WithName("response"))
 		return cmp.Or(
-			runner.snap(internal.NewRequest(r), opt.Clone().apply(WithName("request"), WithFormatter(internal.NewRequestFormatter()))),
-			runner.snap(internal.NewResponse(resp), opt.Clone().apply(WithName("response"), WithFormatter(internal.NewResponseFormatter()))),
+			runner.snap(internal.NewRequest(r), ro),
+			runner.snap(internal.NewResponse(resp), wo),
+			masker.Err(),
 		)
 	}
 
@@ -117,26 +125,24 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 }
 
 func (r *Runner) snap(v any, opts *options) error {
-	opt := cmp.Or(opts, r.options)
-	name := cmp.Or(opt.name, getTypeName(v))
-	comparer := opt.Comparer()
-	formatter := opt.Formatter()
-	filter := opt.Filter()
-	transformers := opt.Transformers()
+	name := cmp.Or(opts.name, getTypeName(v))
+	comparer := opts.comparer
+	filter := opts.filter
+	formatter := opts.formatter
+	parse := opts.parser
+	mask := opts.masker
 
-	for _, t := range transformers {
-		if err := t.Transform(v); err != nil {
-			return err
-		}
+	if err := mask.Transform(v); err != nil {
+		return err
 	}
 
-	b, err := formatter.Format(v)
+	b, kind, err := formatter.Format(v)
 	if err != nil {
 		return err
 	}
 
 	curr := txtar.File{
-		Name: name + "." + formatter.Kind(),
+		Name: name + "." + kind,
 		Data: bytes.TrimSpace(filter.Filter(b)),
 	}
 
@@ -151,8 +157,15 @@ func (r *Runner) snap(v any, opts *options) error {
 		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
-	want, wantErr := formatter.Parse(prev.Data)
-	got, gotErr := formatter.Parse(curr.Data)
+	var want, got any
+	var wantErr, gotErr error
+	if p, ok := v.(parser); ok {
+		want, wantErr = p.Parse(prev.Data)
+		got, gotErr = p.Parse(curr.Data)
+	} else {
+		want, wantErr = parse.Parse(prev.Data)
+		got, gotErr = parse.Parse(curr.Data)
+	}
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}

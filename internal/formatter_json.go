@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 )
 
+var _ formatter = (*JsonFormatter)(nil)
+
 type JsonFormatter struct {
 	pretty bool
 }
@@ -20,22 +22,22 @@ func (f *JsonFormatter) Pretty(pretty bool) *JsonFormatter {
 	return f
 }
 
-func (f *JsonFormatter) Kind() string {
-	return "json"
-}
-
-func (f *JsonFormatter) Format(v any) ([]byte, error) {
-	if f.pretty {
-		return json.MarshalIndent(v, "", "  ")
+func (f *JsonFormatter) Format(v any) (b []byte, kind string, err error) {
+	if t, ok := v.(formattable); ok {
+		return t.Format()
 	}
 
-	return json.Marshal(v)
-}
+	if f.pretty {
+		b, err = json.MarshalIndent(v, "", "  ")
+	} else {
+		b, err = json.Marshal(v)
+	}
+	if err != nil {
+		return
+	}
 
-func (f *JsonFormatter) Parse(b []byte) (any, error) {
-	var a any
-	err := json.Unmarshal(b, &a)
-	return a, err
+	kind = "json"
+	return
 }
 
 func indentJSON(b []byte) ([]byte, error) {

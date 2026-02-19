@@ -3,10 +3,15 @@ package internal
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"slices"
+	"sort"
+	"strings"
 )
 
 var defaultMask = "[REDACTED]"
+
+var _ transformer = (*Masker)(nil)
 
 type Masker struct {
 	fields []string
@@ -39,22 +44,10 @@ func (m *Masker) Fields(fields ...string) *Masker {
 	return m
 }
 
-type updatable interface {
-	Update(func(any) error) error
-}
-
 func (m *Masker) Transform(v any) error {
-	if e, ok := v.(updatable); ok {
-		return e.Update(m.transform)
-	}
-
-	return m.transform(v)
-}
-
-func (m *Masker) transform(v any) error {
 	a, err := asAny(v)
 	if err != nil {
-		return err
+		return fmt.Errorf("Masker.TransformError/asAny: %w", err)
 	}
 	a = Reviver(a, m.reviverFunc)
 	b, err := json.Marshal(a)
@@ -63,6 +56,21 @@ func (m *Masker) transform(v any) error {
 	}
 
 	return json.Unmarshal(b, &v)
+}
+
+func (m *Masker) Err() error {
+	var res []string
+	for k, v := range m.masked {
+		if v {
+			continue
+		}
+		res = append(res, k)
+	}
+	if len(res) == 0 {
+		return nil
+	}
+	sort.Strings(res)
+	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
 }
 
 func (m *Masker) reviverFunc(paths Paths, value any) any {
@@ -89,6 +97,11 @@ func (m *Masker) add(fields ...string) {
 }
 
 func asAny(v any) (a any, err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("asAnyError: %w", err)
+		}
+	}()
 	switch m := v.(type) {
 	case []byte:
 		if !json.Valid(m) {

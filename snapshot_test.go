@@ -211,6 +211,7 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 	reg.Add(Bar{}, snapshot.WithMaskFields("bar"))
 	foo := Foo{"Foo", "Foo"}
 	bar := Bar{"Bar", "Bar"}
+	foop := &Foo{"Foo", "Foo"}
 
 	snap := snapshot.New(t,
 		snapshot.WithRegistry(reg),
@@ -218,4 +219,5 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 	)
 	snap.Snap(foo)
 	snap.Snap(bar)
+	snap.Snap(foop)
 }

@@ -13,14 +13,20 @@ func NewRegistry() *Registry {
 }
 
 func (r *Registry) Add(v any, opts ...Options) {
-	key := reflect.TypeOf(v)
+	key := r.key(v)
 	r.options[key] = append(r.options[key], opts...)
 }
 
 func (r *Registry) Set(v any, opts ...Options) {
-	r.options[reflect.TypeOf(v)] = opts
+	key := r.key(v)
+	r.options[key] = opts
 }
 
 func (r *Registry) Get(v any) []Options {
-	return r.options[reflect.TypeOf(v)]
+	key := r.key(v)
+	return r.options[key]
+}
+
+func (r *Registry) key(v any) reflect.Type {
+	return reflect.Indirect(reflect.ValueOf(v)).Type()
 }

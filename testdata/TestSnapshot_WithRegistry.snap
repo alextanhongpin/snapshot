@@ -1,4 +1,4 @@
-Created 2026-02-19 16:36:00
+Created 2026-02-19 16:44:36
 -- Foo.json --
 {
   "Bar": "Foo",
@@ -8,4 +8,9 @@ Created 2026-02-19 16:36:00
 {
   "Bar": "[REDACTED]",
   "Foo": "Bar"
+}
+-- Foo.json --
+{
+  "Foo": "[REDACTED]",
+  "Bar": "Foo"
 }

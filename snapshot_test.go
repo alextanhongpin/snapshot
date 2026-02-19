@@ -66,6 +66,20 @@ func TestSnapshot_update(t *testing.T) {
 	}
 }
 
+func TestSnapshot_yaml(t *testing.T) {
+	type User struct {
+		Name    string `json:"name"`
+		Age     int    `json:"age"`
+		Married bool   `yaml:"bool"`
+	}
+	s := snapshot.New(t, snapshot.WithFormatter(snapshot.NewYamlFormatter()))
+	s.Snap(&User{
+		Name:    "john",
+		Age:     30,
+		Married: true,
+	})
+}
+
 func TestSnapshot_WithFilter(t *testing.T) {
 	s := snapshot.New(t, snapshot.WithFilters(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
 	s.Snap("The password is 123456")

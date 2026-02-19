@@ -52,6 +52,7 @@ func (m *Masker) Transform(v any) error {
 	if err != nil {
 		return fmt.Errorf("Masker.TransformError/asAny: %w", err)
 	}
+
 	a = Reviver(a, m.reviverFunc)
 	b, err := json.Marshal(a)
 	if err != nil {
@@ -85,11 +86,6 @@ func (m *Masker) add(fields ...string) {
 }
 
 func asAny(v any) (a any, err error) {
-	defer func() {
-		if err != nil {
-			err = fmt.Errorf("asAnyError: %w", err)
-		}
-	}()
 	switch m := v.(type) {
 	case []byte:
 		if !json.Valid(m) {

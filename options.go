@@ -8,6 +8,7 @@ import (
 
 var (
 	NewJsonFormatter = internal.NewJsonFormatter
+	NewYamlFormatter = internal.NewYamlFormatter
 	NewComparer      = internal.NewComparer
 )
 

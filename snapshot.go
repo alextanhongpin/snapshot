@@ -12,13 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alextanhongpin/snapshot/internal"
 	"golang.org/x/tools/txtar"
 )
 
 var (
-	ErrDiff       = errors.New("diff")
-	ErrOutOfOrder = errors.New("out of order")
+	ErrOutOfOrder = errors.New("snapshot: out of order")
+	ErrNotFound   = errors.New("snapshot: not found")
 )
 
 type filter interface {
@@ -87,7 +86,7 @@ func (r *Runner) Err() error {
 		return nil
 	}
 	sort.Strings(res)
-	return fmt.Errorf("%w: %s", internal.ErrNotFound, strings.Join(res, ", "))
+	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
 }
 
 func (r *Runner) Snap(v any, opts ...Options) {

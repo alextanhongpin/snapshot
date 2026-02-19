@@ -1,11 +1,8 @@
 package internal
 
 import (
-	"errors"
 	"strings"
 )
-
-var ErrNotFound = errors.New("not found")
 
 type Path struct {
 	Value   string

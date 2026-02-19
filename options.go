@@ -12,9 +12,10 @@ var (
 )
 
 type options struct {
-	comparer  comparer
-	filter    filter
-	formatter formatter
+	comparer     comparer
+	filter       filter
+	formatter    formatter
+	transformers []transformer
 
 	// Options.
 	color        bool
@@ -39,9 +40,10 @@ func NewOptions() *options {
 
 func (o *options) Clone() *options {
 	return &options{
-		comparer:  o.comparer,
-		filter:    o.filter,
-		formatter: o.formatter,
+		comparer:     o.comparer,
+		filter:       o.filter,
+		formatter:    o.formatter,
+		transformers: o.transformers,
 
 		color:        o.color,
 		filters:      slices.Clone(o.filters),
@@ -86,10 +88,20 @@ func (o *options) Formatter() formatter {
 	}
 
 	return internal.NewJsonFormatter().
-		MaskFields(o.maskFields...).
-		MaskPaths(o.maskPaths...).
-		Mask(o.mask).
 		Pretty(o.pretty)
+}
+
+func (o *options) Transformers() []transformer {
+	if len(o.maskFields)+len(o.maskPaths) > 0 {
+		o.transformers = append(o.transformers,
+			internal.NewMasker().
+				Fields(o.maskFields...).
+				Paths(o.maskPaths...).
+				Mask(o.mask),
+		)
+	}
+
+	return o.transformers
 }
 
 func (o *options) apply(opts ...Options) *options {

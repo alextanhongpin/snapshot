@@ -37,6 +37,10 @@ type formatter interface {
 	Parse([]byte) (any, error)
 }
 
+type transformer interface {
+	Transform(v any) error
+}
+
 type Runner struct {
 	options  *options
 	dest     string
@@ -98,11 +102,9 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 			return err
 		}
 
-		jsonFormatter := opt.Formatter().(*internal.JsonFormatter)
 		return cmp.Or(
-			runner.snap(r, opt.Clone().apply(WithName("request"), WithFormatter(internal.NewRequestFormatter(jsonFormatter)))),
-			runner.snap(resp, opt.Clone().apply(WithName("response"), WithFormatter(internal.NewResponseFormatter(jsonFormatter)))),
-			jsonFormatter.Err(),
+			runner.snap(internal.NewRequest(r), opt.Clone().apply(WithName("request"), WithFormatter(internal.NewRequestFormatter()))),
+			runner.snap(internal.NewResponse(resp), opt.Clone().apply(WithName("response"), WithFormatter(internal.NewResponseFormatter()))),
 		)
 	}
 
@@ -120,6 +122,13 @@ func (r *Runner) snap(v any, opts *options) error {
 	comparer := opt.Comparer()
 	formatter := opt.Formatter()
 	filter := opt.Filter()
+	transformers := opt.Transformers()
+
+	for _, t := range transformers {
+		if err := t.Transform(v); err != nil {
+			return err
+		}
+	}
 
 	b, err := formatter.Format(v)
 	if err != nil {

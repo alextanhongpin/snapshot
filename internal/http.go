@@ -44,6 +44,43 @@ func ReadRequestBody(r *http.Request) ([]byte, error) {
 }
 
 type Request struct {
+	r *http.Request
+}
+
+var (
+	_ updatable = (*Request)(nil)
+	_ updatable = (*Response)(nil)
+)
+
+func NewRequest(r *http.Request) *Request {
+	return &Request{r: r}
+}
+
+func (r *Request) Update(fn func(any) error) error {
+	e, err := NewEditableRequest(r.r)
+	if err != nil {
+		return err
+	}
+	req := &requestData{e}
+	err = fn(req)
+	if err != nil {
+		return err
+	}
+
+	r.r.Header = req.Request.Header
+	r.r.URL.RawQuery = req.Request.Query.Encode()
+	r.r.RequestURI = r.r.URL.RequestURI()
+	r.r.Trailer = req.Request.Trailer
+	body, err := indentJSON(req.Request.Body)
+	if err != nil {
+		return err
+	}
+	r.r.Body = io.NopCloser(bytes.NewReader(body))
+	r.r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return nil
+}
+
+type EditableRequest struct {
 	URL     string          `json:"url"`
 	Method  string          `json:"method"`
 	Header  http.Header     `json:"header"`
@@ -52,7 +89,7 @@ type Request struct {
 	Trailer http.Header     `json:"trailer"`
 }
 
-func NewRequest(r *http.Request) (*Request, error) {
+func NewEditableRequest(r *http.Request) (*EditableRequest, error) {
 	var b []byte
 	if r.Body != nil {
 		var err error
@@ -63,7 +100,7 @@ func NewRequest(r *http.Request) (*Request, error) {
 		_ = r.Body.Close()
 	}
 
-	return &Request{
+	return &EditableRequest{
 		Header:  r.Header,
 		Body:    b,
 		Method:  r.Method,
@@ -73,21 +110,37 @@ func NewRequest(r *http.Request) (*Request, error) {
 	}, nil
 }
 
-func (r *Request) CopyTo(hr *http.Request) error {
-	hr.Header = r.Header
-	hr.URL.RawQuery = r.Query.Encode()
-	hr.RequestURI = hr.URL.RequestURI()
-	hr.Trailer = r.Trailer
-	body, err := indentJSON(r.Body)
+type Response struct {
+	w *http.Response
+}
+
+func NewResponse(w *http.Response) *Response {
+	return &Response{w}
+}
+
+func (r *Response) Update(fn func(any) error) error {
+	e, err := NewEditableResponse(r.w)
 	if err != nil {
 		return err
 	}
-	hr.Body = io.NopCloser(bytes.NewReader(body))
-	hr.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	resp := &responseData{e}
+	err = fn(resp)
+	if err != nil {
+		return err
+	}
+
+	r.w.Header = resp.Response.Header
+	r.w.Trailer = resp.Response.Trailer
+	body, err := indentJSON(resp.Response.Body)
+	if err != nil {
+		return err
+	}
+	r.w.Body = io.NopCloser(bytes.NewReader(body))
+	r.w.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	return nil
 }
 
-type Response struct {
+type EditableResponse struct {
 	Body       json.RawMessage `json:"body"`
 	Header     http.Header     `json:"header"`
 	Status     string          `json:"status"`
@@ -95,7 +148,7 @@ type Response struct {
 	Trailer    http.Header     `json:"trailer"`
 }
 
-func NewResponse(w *http.Response) (*Response, error) {
+func NewEditableResponse(w *http.Response) (*EditableResponse, error) {
 	var b []byte
 	if w.Body != nil {
 		var err error
@@ -106,40 +159,11 @@ func NewResponse(w *http.Response) (*Response, error) {
 		_ = w.Body.Close()
 	}
 
-	return &Response{
+	return &EditableResponse{
 		Body:       b,
 		Header:     w.Header,
 		Trailer:    w.Trailer,
 		Status:     w.Status,
 		StatusCode: w.StatusCode,
 	}, nil
-}
-
-func (r *Response) CopyTo(w *http.Response) error {
-	w.Header = r.Header
-	w.Trailer = r.Trailer
-	body, err := indentJSON(r.Body)
-	if err != nil {
-		return err
-	}
-	w.Body = io.NopCloser(bytes.NewReader(body))
-	w.Header.Set("Content-Length", strconv.Itoa(len(body)))
-	return nil
-}
-
-type HTTP struct {
-	Request  *Request  `json:"request"`
-	Response *Response `json:"response"`
-}
-
-func NewHTTP(w *http.Response) (*HTTP, error) {
-	req, err := NewRequest(w.Request)
-	if err != nil {
-		return nil, err
-	}
-	res, err := NewResponse(w)
-	if err != nil {
-		return nil, err
-	}
-	return &HTTP{Request: req, Response: res}, nil
 }

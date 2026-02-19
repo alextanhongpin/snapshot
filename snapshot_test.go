@@ -71,12 +71,12 @@ func TestSnapshot_yaml(t *testing.T) {
 		Name      string    `yaml:"name"`
 		Age       int       `yaml:"age"`
 		Married   bool      `yaml:"bool"`
-		Password  string    `yaml:"password"` // Note that this will cause the MaskField to failed with lowercase `password`, because we are using json.Marshaller there.
+		Password  string    `yaml:"password"`
 		CreatedAt time.Time `yaml:"createdAt"`
 	}
 	s := snapshot.New(t,
 		snapshot.WithFormatter(snapshot.NewYamlFormatter()),
-		snapshot.WithMaskFields("Password"), // Capital P, not lowercase because of JSON...
+		snapshot.WithMaskFields("password"),
 		snapshot.WithIgnoreFields("createdAt"),
 	)
 	s.Snap(&User{

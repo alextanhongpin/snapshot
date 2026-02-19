@@ -3,7 +3,7 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
+	"strings"
 )
 
 var defaultMask = "[REDACTED]"
@@ -66,14 +66,18 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 	last, _ := paths.Last()
 	field := last.String()
 
-	// Should we lowercase/strings.EqualFold here to cater for yaml?
-	if slices.Contains(m.paths, path) {
-		m.masked[path] = true
-		return m.mask
+	// Handle lowercase issue with yaml...
+	for _, p := range m.paths {
+		if strings.EqualFold(p, path) {
+			m.masked[p] = true
+			return m.mask
+		}
 	}
-	if slices.Contains(m.fields, field) {
-		m.masked[field] = true
-		return m.mask
+	for _, f := range m.fields {
+		if strings.EqualFold(f, field) {
+			m.masked[f] = true
+			return m.mask
+		}
 	}
 
 	return value

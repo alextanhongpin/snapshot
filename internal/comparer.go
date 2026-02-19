@@ -2,7 +2,6 @@ package internal
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
@@ -61,7 +60,9 @@ func (c *Comparer) Compare(want, got any) error {
 
 func (c *Comparer) add(paths ...string) {
 	for _, p := range paths {
-		c.ignored[p] = c.ignored[p] || false
+		if _, ok := c.ignored[p]; !ok {
+			c.ignored[p] = false
+		}
 	}
 }
 
@@ -71,9 +72,11 @@ func (c *Comparer) ignorePaths(paths []string) cmp.Option {
 
 		path := normalizePath(p)
 
-		if slices.Contains(paths, path) {
-			c.ignored[path] = true
-			return true
+		for _, p := range paths {
+			if strings.EqualFold(p, path) {
+				c.ignored[p] = true
+				return true
+			}
 		}
 
 		return false
@@ -88,9 +91,11 @@ func (c *Comparer) ignoreFields(fields []string) cmp.Option {
 		parts := strings.Split(path, ".")
 		field := parts[len(parts)-1]
 
-		if slices.Contains(fields, field) {
-			c.ignored[field] = true
-			return true
+		for _, f := range fields {
+			if strings.EqualFold(f, field) {
+				c.ignored[f] = true
+				return true
+			}
 		}
 
 		return false

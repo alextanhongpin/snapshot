@@ -176,7 +176,7 @@ func TestHTTP(t *testing.T) {
 		snapshot.WithMaskFields("password", "token"),
 		snapshot.WithMaskPaths("request.header.Authorization[]"),
 		snapshot.WithOutput(t.Output()),
-		snapshot.WithArtifact(false),
+		snapshot.WithArtifact(true),
 	}
 	hf := snapshot.New(t, opts...).HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)

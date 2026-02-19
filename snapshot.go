@@ -151,14 +151,8 @@ func (r *Runner) snap(v any, opts *options) error {
 
 func (r *Runner) Save() error {
 	if r.options.artifact {
-		dest := r.t.ArtifactDir() + r.t.Name() + ".snap"
-		err := cmp.Or(
-			// Create directory.
-			os.MkdirAll(filepath.Dir(dest), 0700),
-
-			// Write file.
-			os.WriteFile(dest, txtar.Format(r.snapshot), 0644),
-		)
+		dest := r.t.ArtifactDir() + "/" + r.t.Name() + ".snap"
+		err := os.WriteFile(dest, txtar.Format(r.snapshot), 0644)
 		if err != nil {
 			return err
 		}

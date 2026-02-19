@@ -12,7 +12,6 @@ import (
 )
 
 func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
-	opt := runner.options.Clone().apply(opts...)
 	fn := func(w http.ResponseWriter, r *http.Request) error {
 		rb, err := internal.ReadRequestBody(r)
 		if err != nil {
@@ -34,10 +33,10 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 			return err
 		}
 
-		o := opt.build()
+		opt := runner.options.Clone().apply(opts...)
 		return cmp.Or(
-			runner.snap(internal.NewRequest(r), o),
-			runner.snap(internal.NewResponse(resp), o),
+			runner.snap(internal.NewRequest(r), opt),
+			runner.snap(internal.NewResponse(resp), opt),
 		)
 	}
 

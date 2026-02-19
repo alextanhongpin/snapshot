@@ -19,6 +19,7 @@ type options struct {
 	formatter formatter
 	masker    transformer
 	parser    parser
+	registry  *Registry
 	writer    io.Writer
 
 	// Options.
@@ -39,9 +40,10 @@ type options struct {
 
 func NewOptions() *options {
 	return &options{
-		pretty: true,
-		color:  true,
-		mask:   "[REDACTED]",
+		pretty:   true,
+		color:    true,
+		mask:     "[REDACTED]",
+		registry: NewRegistry(),
 	}
 }
 
@@ -51,6 +53,7 @@ func (o *options) Clone() *options {
 		filter:    o.filter,
 		formatter: o.formatter,
 		masker:    o.masker,
+		registry:  o.registry,
 		writer:    o.writer,
 
 		color:        o.color,
@@ -79,6 +82,10 @@ func (o *options) Filter() filter {
 	}
 
 	return f
+}
+
+func (o *options) Registry() *Registry {
+	return o.registry
 }
 
 func (o *options) Comparer() comparer {
@@ -153,7 +160,7 @@ func WithFilters(filters ...string) Options {
 			panic("invalid filters length")
 		}
 
-		o.filters = filters
+		o.filters = append(o.filters, filters...)
 	}
 }
 
@@ -183,13 +190,13 @@ func WithName(name string) Options {
 
 func WithIgnoreFields(fields ...string) Options {
 	return func(o *options) {
-		o.ignoreFields = fields
+		o.ignoreFields = append(o.ignoreFields, fields...)
 	}
 }
 
 func WithIgnorePaths(paths ...string) Options {
 	return func(o *options) {
-		o.ignorePaths = paths
+		o.ignorePaths = append(o.ignorePaths, paths...)
 	}
 }
 
@@ -201,13 +208,13 @@ func WithIgnored(ignored map[string]bool) Options {
 
 func WithMaskFields(fields ...string) Options {
 	return func(o *options) {
-		o.maskFields = fields
+		o.maskFields = append(o.maskFields, fields...)
 	}
 }
 
 func WithMaskPaths(paths ...string) Options {
 	return func(o *options) {
-		o.maskPaths = paths
+		o.maskPaths = append(o.maskPaths, paths...)
 	}
 }
 
@@ -244,5 +251,11 @@ func WithOutput(w io.Writer) Options {
 func WithArtifact(artifact bool) Options {
 	return func(o *options) {
 		o.artifact = artifact
+	}
+}
+
+func WithRegistry(registry *Registry) Options {
+	return func(o *options) {
+		o.registry = registry
 	}
 }

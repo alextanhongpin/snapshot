@@ -1,0 +1,11 @@
+Created 2026-02-19 16:36:00
+-- Foo.json --
+{
+  "Bar": "Foo",
+  "Foo": "[REDACTED]"
+}
+-- Bar.json --
+{
+  "Bar": "[REDACTED]",
+  "Foo": "Bar"
+}

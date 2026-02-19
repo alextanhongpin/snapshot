@@ -195,3 +195,27 @@ func TestHTTP(t *testing.T) {
 	t.Log("Response:", string(b))
 	t.Log(w.Status)
 }
+
+func TestSnapshot_WithRegistry(t *testing.T) {
+	type Foo struct {
+		Foo string
+		Bar string
+	}
+	type Bar struct {
+		Foo string
+		Bar string
+	}
+
+	reg := snapshot.NewRegistry()
+	reg.Add(Foo{}, snapshot.WithMaskFields("foo"))
+	reg.Add(Bar{}, snapshot.WithMaskFields("bar"))
+	foo := Foo{"Foo", "Foo"}
+	bar := Bar{"Bar", "Bar"}
+
+	snap := snapshot.New(t,
+		snapshot.WithRegistry(reg),
+		snapshot.WithOutput(t.Output()),
+	)
+	snap.Snap(foo)
+	snap.Snap(bar)
+}

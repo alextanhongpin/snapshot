@@ -108,13 +108,14 @@ func (r *Runner) Snap(v any, opts ...Options) {
 	t.Helper()
 
 	opt := r.options.Clone().apply(opts...)
-	err := r.snap(v, opt.build())
+	err := r.snap(v, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
 func (r *Runner) snap(v any, opts *options) error {
+	opts = opts.apply(opts.registry.Get(v)...).build()
 	name := cmp.Or(opts.name, getTypeName(v))
 	comparer := opts.comparer
 	filter := opts.filter
@@ -122,7 +123,7 @@ func (r *Runner) snap(v any, opts *options) error {
 	parse := opts.parser
 	mask := opts.masker
 
-	if err := mask.Transform(v); err != nil {
+	if err := mask.Transform(&v); err != nil {
 		return err
 	}
 

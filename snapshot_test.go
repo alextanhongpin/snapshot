@@ -155,12 +155,13 @@ func TestHTTP(t *testing.T) {
 		})
 	}
 
-	s := snapshot.New(t,
+	opts := []snapshot.Options{
 		snapshot.WithIgnoreFields("id", "created"),
 		snapshot.WithMaskFields("password", "token"),
 		snapshot.WithMaskPaths("request.header.Authorization[]"),
-	)
-	s.HTTP(http.HandlerFunc(h)).ServeHTTP(wr, r)
+	}
+	hf := snapshot.New(t, opts...).HTTP(http.HandlerFunc(h))
+	hf.ServeHTTP(wr, r)
 
 	w := wr.Result()
 	b, err = io.ReadAll(w.Body)

@@ -47,18 +47,25 @@ type Runner struct {
 	snapshot *txtar.Archive
 	t        *testing.T
 	masked   map[string]bool
+	ignored  map[string]bool
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
 	t.Helper()
 
-	masked := make(map[string]bool)
 	r := &Runner{
-		options: NewOptions().apply(append(opts, WithMasked(masked))...),
+		options: NewOptions().apply(opts...),
 		dest:    filepath.Join("testdata", t.Name()+".snap"),
 		t:       t,
-		masked:  masked,
 	}
+	if r.options.masked == nil {
+		r.options.masked = make(map[string]bool)
+	}
+	if r.options.ignored == nil {
+		r.options.ignored = make(map[string]bool)
+	}
+	r.masked = r.options.masked
+	r.ignored = r.options.ignored
 	err := r.init()
 	if err != nil {
 		t.Fatal(err)
@@ -75,8 +82,15 @@ func New(t *testing.T, opts ...Options) *Runner {
 }
 
 func (r *Runner) Err() error {
+	return cmp.Or(
+		r.visitErr("mask", r.masked),
+		r.visitErr("ignore", r.ignored),
+	)
+}
+
+func (r *Runner) visitErr(label string, m map[string]bool) error {
 	var res []string
-	for k, v := range r.masked {
+	for k, v := range m {
 		if v {
 			continue
 		}
@@ -86,7 +100,7 @@ func (r *Runner) Err() error {
 		return nil
 	}
 	sort.Strings(res)
-	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
+	return fmt.Errorf("%w: %s %s", ErrNotFound, label, strings.Join(res, ", "))
 }
 
 func (r *Runner) Snap(v any, opts ...Options) {

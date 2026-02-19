@@ -67,18 +67,24 @@ func TestSnapshot_update(t *testing.T) {
 }
 
 func TestSnapshot_yaml(t *testing.T) {
-	t.Skip()
-
 	type User struct {
-		Name    string `json:"name"`
-		Age     int    `json:"age"`
-		Married bool   `yaml:"bool"`
+		Name      string    `yaml:"name"`
+		Age       int       `yaml:"age"`
+		Married   bool      `yaml:"bool"`
+		Password  string    `yaml:"password"` // Note that this will cause the MaskField to failed with lowercase `password`, because we are using json.Marshaller there.
+		CreatedAt time.Time `yaml:"createdAt"`
 	}
-	s := snapshot.New(t, snapshot.WithFormatter(snapshot.NewYamlFormatter()))
+	s := snapshot.New(t,
+		snapshot.WithFormatter(snapshot.NewYamlFormatter()),
+		snapshot.WithMaskFields("Password"), // Capital P, not lowercase because of JSON...
+		snapshot.WithIgnoreFields("createdAt"),
+	)
 	s.Snap(&User{
-		Name:    "john",
-		Age:     30,
-		Married: true,
+		Name:      "john",
+		Age:       30,
+		Married:   true,
+		Password:  "1234",
+		CreatedAt: time.Now(),
 	})
 }
 

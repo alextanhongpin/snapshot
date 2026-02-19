@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -20,8 +19,7 @@ type Masker struct {
 
 func NewMasker() *Masker {
 	return &Masker{
-		mask:   defaultMask,
-		masked: make(map[string]bool),
+		mask: defaultMask,
 	}
 }
 
@@ -37,17 +35,18 @@ func (m *Masker) Mask(mask string) *Masker {
 
 func (m *Masker) Paths(paths ...string) *Masker {
 	m.paths = paths
-	m.add(paths...)
 	return m
 }
 
 func (m *Masker) Fields(fields ...string) *Masker {
 	m.fields = fields
-	m.add(fields...)
 	return m
 }
 
 func (m *Masker) Transform(v any) error {
+	m.add(m.paths...)
+	m.add(m.fields...)
+
 	a, err := asAny(v)
 	if err != nil {
 		return fmt.Errorf("Masker.TransformError/asAny: %w", err)
@@ -67,6 +66,7 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 	last, _ := paths.Last()
 	field := last.String()
 
+	// Should we lowercase/strings.EqualFold here to cater for yaml?
 	if slices.Contains(m.paths, path) {
 		m.masked[path] = true
 		return m.mask
@@ -81,7 +81,9 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 
 func (m *Masker) add(fields ...string) {
 	for _, f := range fields {
-		m.masked[f] = cmp.Or(m.masked[f], false)
+		if _, ok := m.masked[f]; !ok {
+			m.masked[f] = false
+		}
 	}
 }
 

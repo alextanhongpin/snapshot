@@ -2,6 +2,7 @@ package internal
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
@@ -9,6 +10,7 @@ import (
 
 type Comparer struct {
 	color   bool
+	ignored map[string]bool
 	Options cmp.Options
 }
 
@@ -26,11 +28,17 @@ func (c *Comparer) Color(color bool) *Comparer {
 	return c
 }
 
+// NOTE: This must be called before IgnoreFields or IgnorePaths, otherwise it will error.
+func (c *Comparer) Ignored(ignored map[string]bool) *Comparer {
+	c.ignored = ignored
+	return c
+}
+
 func (c *Comparer) IgnoreFields(fields ...string) *Comparer {
 	if len(fields) == 0 {
 		return c
 	}
-	c.Options = append(c.Options, IgnoreFields(fields))
+	c.Options = append(c.Options, c.ignoreFields(fields))
 	return c
 }
 
@@ -38,7 +46,7 @@ func (c *Comparer) IgnorePaths(paths ...string) *Comparer {
 	if len(paths) == 0 {
 		return c
 	}
-	c.Options = append(c.Options, IgnorePaths(paths))
+	c.Options = append(c.Options, c.ignorePaths(paths))
 	return c
 }
 
@@ -49,6 +57,64 @@ func (c *Comparer) Compare(want, got any) error {
 	}
 
 	return nil
+}
+
+func (c *Comparer) add(paths ...string) {
+	for _, p := range paths {
+		c.ignored[p] = c.ignored[p] || false
+	}
+}
+
+func (c *Comparer) ignorePaths(paths []string) cmp.Option {
+	return cmp.FilterPath(func(p cmp.Path) bool {
+		c.add(paths...)
+
+		path := normalizePath(p)
+
+		if slices.Contains(paths, path) {
+			c.ignored[path] = true
+			return true
+		}
+
+		return false
+	}, cmp.Ignore())
+}
+
+func (c *Comparer) ignoreFields(fields []string) cmp.Option {
+	return cmp.FilterPath(func(p cmp.Path) bool {
+		c.add(fields...)
+
+		path := normalizePath(p)
+		parts := strings.Split(path, ".")
+		field := parts[len(parts)-1]
+
+		if slices.Contains(fields, field) {
+			c.ignored[field] = true
+			return true
+		}
+
+		return false
+	}, cmp.Ignore())
+}
+
+func normalizePath(p cmp.Path) string {
+	var runes []rune
+	for i := 1; i < len(p); i += 2 {
+		s := p[i].String()
+		s = strings.TrimPrefix(s, `["`)
+		s = strings.TrimSuffix(s, `"]`)
+		if s[0] == '[' {
+			runes = runes[:len(runes)-1]
+			runes = append(runes, '[', ']')
+		} else {
+			runes = append(runes, []rune(s)...)
+		}
+		runes = append(runes, '.')
+	}
+	if len(runes) > 0 {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes)
 }
 
 type DiffError struct {

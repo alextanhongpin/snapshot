@@ -27,6 +27,7 @@ type options struct {
 	filters      []string
 	ignoreFields []string
 	ignorePaths  []string
+	ignored      map[string]bool
 	mask         string
 	maskFields   []string
 	maskPaths    []string
@@ -56,6 +57,7 @@ func (o *options) Clone() *options {
 		filters:      slices.Clone(o.filters),
 		ignoreFields: slices.Clone(o.ignoreFields),
 		ignorePaths:  slices.Clone(o.ignorePaths),
+		ignored:      o.ignored,
 		mask:         o.mask,
 		maskFields:   slices.Clone(o.maskFields),
 		maskPaths:    slices.Clone(o.maskPaths),
@@ -87,6 +89,7 @@ func (o *options) Comparer() comparer {
 	return internal.NewComparer().
 		IgnoreFields(o.ignoreFields...).
 		IgnorePaths(o.ignorePaths...).
+		Ignored(o.ignored).
 		Color(o.color)
 }
 
@@ -187,6 +190,12 @@ func WithIgnoreFields(fields ...string) Options {
 func WithIgnorePaths(paths ...string) Options {
 	return func(o *options) {
 		o.ignorePaths = paths
+	}
+}
+
+func WithIgnored(ignored map[string]bool) Options {
+	return func(o *options) {
+		o.ignored = ignored
 	}
 }
 

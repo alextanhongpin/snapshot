@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/alextanhongpin/snapshot/internal"
 	"golang.org/x/tools/txtar"
 )
 
@@ -45,26 +47,47 @@ type Runner struct {
 	received *txtar.Archive
 	snapshot *txtar.Archive
 	t        *testing.T
+	masked   map[string]bool
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
 	t.Helper()
 
+	masked := make(map[string]bool)
 	r := &Runner{
-		options: NewOptions().apply(opts...),
+		options: NewOptions().apply(append(opts, WithMasked(masked))...),
 		dest:    filepath.Join("testdata", t.Name()+".snap"),
 		t:       t,
+		masked:  masked,
 	}
 	err := r.init()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		if err := r.Err(); err != nil {
+			t.Fatal(err)
+		}
 		if err := r.Save(); err != nil {
 			t.Fatal(err)
 		}
 	})
 	return r
+}
+
+func (r *Runner) Err() error {
+	var res []string
+	for k, v := range r.masked {
+		if v {
+			continue
+		}
+		res = append(res, k)
+	}
+	if len(res) == 0 {
+		return nil
+	}
+	sort.Strings(res)
+	return fmt.Errorf("%w: %s", internal.ErrNotFound, strings.Join(res, ", "))
 }
 
 func (r *Runner) Snap(v any, opts ...Options) {

@@ -35,13 +35,11 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 		}
 
 		o := opt.build()
-		masker := o.masker.(*internal.Masker)
 		ro := o.Clone().apply(WithName("request"))
 		wo := o.Clone().apply(WithName("response"))
 		return cmp.Or(
 			runner.snap(internal.NewRequest(r), ro),
 			runner.snap(internal.NewResponse(resp), wo),
-			masker.Err(),
 		)
 	}
 

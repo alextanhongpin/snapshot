@@ -26,6 +26,7 @@ type options struct {
 	mask         string
 	maskFields   []string
 	maskPaths    []string
+	masked       map[string]bool
 	name         string
 	pretty       bool
 	update       bool
@@ -53,6 +54,7 @@ func (o *options) Clone() *options {
 		mask:         o.mask,
 		maskFields:   slices.Clone(o.maskFields),
 		maskPaths:    slices.Clone(o.maskPaths),
+		masked:       o.masked,
 		name:         o.name,
 		pretty:       o.pretty,
 		update:       o.update,
@@ -107,8 +109,9 @@ func (o *options) Transformer() transformer {
 
 	return internal.NewMasker().
 		Fields(o.maskFields...).
-		Paths(o.maskPaths...).
-		Mask(o.mask)
+		Mask(o.mask).
+		Masked(o.masked).
+		Paths(o.maskPaths...)
 }
 
 func (o *options) build() *options {
@@ -197,6 +200,12 @@ func WithMaskPaths(paths ...string) Options {
 func WithMask(mask string) Options {
 	return func(o *options) {
 		o.mask = mask
+	}
+}
+
+func WithMasked(masked map[string]bool) Options {
+	return func(o *options) {
+		o.masked = masked
 	}
 }
 

@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
-	"strings"
 )
 
 var defaultMask = "[REDACTED]"
@@ -25,6 +23,11 @@ func NewMasker() *Masker {
 		mask:   defaultMask,
 		masked: make(map[string]bool),
 	}
+}
+
+func (m *Masker) Masked(masked map[string]bool) *Masker {
+	m.masked = masked
+	return m
 }
 
 func (m *Masker) Mask(mask string) *Masker {
@@ -56,21 +59,6 @@ func (m *Masker) Transform(v any) error {
 	}
 
 	return json.Unmarshal(b, &v)
-}
-
-func (m *Masker) Err() error {
-	var res []string
-	for k, v := range m.masked {
-		if v {
-			continue
-		}
-		res = append(res, k)
-	}
-	if len(res) == 0 {
-		return nil
-	}
-	sort.Strings(res)
-	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
 }
 
 func (m *Masker) reviverFunc(paths Paths, value any) any {

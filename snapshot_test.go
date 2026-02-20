@@ -70,7 +70,7 @@ func TestSnapshot_WithFilter(t *testing.T) {
 	s.Snap("The password is 123456")
 }
 
-func TestSnapshot_WithMask(t *testing.T) {
+func TestSnapshot_WithMaskFields(t *testing.T) {
 	type User struct {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
@@ -94,7 +94,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 	})
 }
 
-func TestSnapshot_WithIgnore(t *testing.T) {
+func TestSnapshot_WithIgnoreFields(t *testing.T) {
 	type User struct {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`

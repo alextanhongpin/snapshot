@@ -71,7 +71,7 @@ func (f *JsonFormatter) Format(v any, kind string) ([]byte, error) {
 	if kind != "json" {
 		return nil, errors.ErrUnsupported
 	}
-	return json.MarshalIndent(v, "", " ")
+	return json.MarshalIndent(v, "", "  ")
 }
 
 type RequestFormatter struct{}

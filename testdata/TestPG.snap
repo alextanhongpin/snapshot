@@ -11,3 +11,19 @@ Created 2026-02-20 21:02:39
   "Hash": "9c0866b3d00afc7b",
   "Query": "SELECT 1 + 1"
 }
+-- SQL.json --
+{
+  "Args": {
+    "$1": 1
+  },
+  "Hash": "595ca31f7f9cceb6",
+  "Query": "SELECT age, name, married FROM users WHERE id = $1"
+}
+-- SQL.json --
+{
+  "Args": {
+    "$1": 1
+  },
+  "Hash": "595ca31f7f9cceb6",
+  "Query": "SELECT name, age, married FROM users u WHERE id = $1"
+}

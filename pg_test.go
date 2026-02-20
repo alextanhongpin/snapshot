@@ -37,4 +37,13 @@ func TestPG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = recorder.Exec("select age, name, married from users where id = $1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = recorder.Exec("select name, age, married from users u where id = $1", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 }

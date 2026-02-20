@@ -3,6 +3,7 @@ package snapshot_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io"
 	"math/rand"
@@ -197,4 +198,35 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 	snap.Snap(foo)
 	snap.Snap(bar)
 	snap.Snap(foop)
+}
+
+type custom struct{}
+
+func (c *custom) kind() string {
+	return "custom"
+}
+
+func (c *custom) Parse(b []byte, kind string) (any, error) {
+	if c.kind() != kind {
+		return nil, errors.ErrUnsupported
+	}
+	return string(b), nil
+}
+
+func (c *custom) Format(v any, kind string) ([]byte, error) {
+	if c.kind() != kind {
+		return nil, errors.ErrUnsupported
+	}
+	return []byte("custom"), nil
+}
+
+func TestSnapshot_WithCustom(t *testing.T) {
+	snap := snapshot.New(t,
+		snapshot.WithKind("custom"),
+		snapshot.WithParser(&custom{}),
+		snapshot.WithFormatter(&custom{}),
+	)
+	snap.Snap("foo")
+	snap.Snap(1)
+	snap.Snap(false)
 }

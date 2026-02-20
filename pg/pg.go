@@ -13,6 +13,10 @@ type SQL struct {
 	Query string
 }
 
+func (s *SQL) Equal(other *SQL) bool {
+	return s.Hash == other.Hash
+}
+
 func NewSQL(query string, args ...any) (*SQL, error) {
 	q, err := normalize(query)
 	if err != nil {

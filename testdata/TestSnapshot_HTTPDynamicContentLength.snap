@@ -1,4 +1,4 @@
-Created 2026-02-20 15:24:26
+Created 2026-02-20 23:32:01
 -- Request.request.http --
 GET / HTTP/1.1
 Host: example.com
@@ -10,6 +10,6 @@ HTTP/1.1 200 OK
 Connection: close
 Content-Type: text/plain; charset=utf-8
 
-"foofoofoofoofoofoofoofoofoo"
+foofoofoofoofoofoofoofoofoo
 -- string.json --
 "200 OK"

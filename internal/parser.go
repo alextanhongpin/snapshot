@@ -84,7 +84,7 @@ func (p *RequestParser) Parse(b []byte, kind string) (a any, err error) {
 		return nil, errors.ErrUnsupported
 	}
 	b = bytes.TrimSpace(b)
-	b = append(b, '\n')
+	b = append(b, '\n', '\n')
 	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func (p *ResponseParser) Parse(b []byte, kind string) (a any, err error) {
 		return nil, errors.ErrUnsupported
 	}
 	b = bytes.TrimSpace(b)
-	b = append(b, '\n')
+	b = append(b, '\n', '\n')
 	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
 	if err != nil {
 		return nil, err

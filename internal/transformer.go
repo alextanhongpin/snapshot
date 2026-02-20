@@ -10,28 +10,27 @@ type transformer interface {
 	Transform(any) error
 }
 
-var defaultMask = "[REDACTED]"
+var MaskValue = "[REDACTED]"
 
 var _ transformer = (*Masker)(nil)
 
 type Masker struct {
-	fields []string
-	mask   string
-	name   string
-	notify func(string, string)
-	paths  []string
+	value    string
+	name     string
+	notify   func(string, string)
+	patterns []string
 }
 
 func NewMasker() *Masker {
 	return &Masker{
-		mask:   defaultMask,
+		value:  MaskValue,
 		name:   "masker",
 		notify: func(string, string) {},
 	}
 }
 
-func (m *Masker) Mask(mask string) *Masker {
-	m.mask = mask
+func (m *Masker) MaskValue(value string) *Masker {
+	m.value = value
 	return m
 }
 
@@ -40,13 +39,8 @@ func (m *Masker) On(fn func(string, string)) *Masker {
 	return m
 }
 
-func (m *Masker) Paths(paths ...string) *Masker {
-	m.paths = paths
-	return m
-}
-
-func (m *Masker) Fields(fields ...string) *Masker {
-	m.fields = fields
+func (m *Masker) Mask(patterns ...string) *Masker {
+	m.patterns = patterns
 	return m
 }
 
@@ -71,17 +65,10 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 	field := last.String()
 
 	// Handle lowercase issue with yaml...
-	for _, p := range m.paths {
-		if strings.EqualFold(p, path) {
+	for _, p := range m.patterns {
+		if strings.EqualFold(p, path) || strings.EqualFold(p, field) {
 			m.notify(m.name, p)
-			return m.mask
-		}
-	}
-
-	for _, f := range m.fields {
-		if strings.EqualFold(f, field) {
-			m.notify(m.name, f)
-			return m.mask
+			return m.value
 		}
 	}
 

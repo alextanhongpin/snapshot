@@ -48,5 +48,5 @@ func (paths Paths) String() string {
 		res[i] = p.String()
 	}
 
-	return strings.Join(res, ".")
+	return strings.Join(append([]string{"$"}, res...), ".")
 }

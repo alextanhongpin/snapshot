@@ -35,19 +35,12 @@ func (c *Comparer) On(fn func(string, string)) *Comparer {
 	return c
 }
 
-func (c *Comparer) IgnoreFields(fields ...string) *Comparer {
-	if len(fields) == 0 {
+func (c *Comparer) Ignore(patterns ...string) *Comparer {
+	if len(patterns) == 0 {
 		return c
 	}
-	c.options = append(c.options, c.ignoreFields(fields))
-	return c
-}
 
-func (c *Comparer) IgnorePaths(paths ...string) *Comparer {
-	if len(paths) == 0 {
-		return c
-	}
-	c.options = append(c.options, c.ignorePaths(paths))
+	c.options = append(c.options, c.ignore(patterns))
 	return c
 }
 
@@ -60,30 +53,16 @@ func (c *Comparer) Compare(want, got any) error {
 	return nil
 }
 
-func (c *Comparer) ignorePaths(paths []string) cmp.Option {
-	return cmp.FilterPath(func(p cmp.Path) bool {
-		path := normalizePath(p).String()
-
-		for _, p := range paths {
-			if strings.EqualFold(p, path) {
-				c.notify(c.name, p)
-				return true
-			}
-		}
-
-		return false
-	}, cmp.Ignore())
-}
-
-func (c *Comparer) ignoreFields(fields []string) cmp.Option {
+func (c *Comparer) ignore(patterns []string) cmp.Option {
 	return cmp.FilterPath(func(p cmp.Path) bool {
 		paths := normalizePath(p)
 		path, _ := paths.Last()
 		field := path.String()
+		fullPath := paths.String()
 
-		for _, f := range fields {
-			if strings.EqualFold(f, field) {
-				c.notify(c.name, f)
+		for _, p := range patterns {
+			if strings.EqualFold(p, field) || strings.EqualFold(p, fullPath) {
+				c.notify(c.name, p)
 				return true
 			}
 		}

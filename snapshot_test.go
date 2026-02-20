@@ -51,8 +51,8 @@ func TestSnapshot_yaml(t *testing.T) {
 	}
 	s := snapshot.New(t,
 		snapshot.WithKind("yaml"),
-		snapshot.WithMaskFields("password"),
-		snapshot.WithIgnoreFields("createdAt"),
+		snapshot.WithMask("password"),
+		snapshot.WithIgnore("createdAt"),
 	)
 	s.Snap(&User{
 		Name:      "john",
@@ -68,12 +68,12 @@ func TestSnapshot_WithFilter(t *testing.T) {
 	s.Snap("The password is 123456")
 }
 
-func TestSnapshot_WithMaskFields(t *testing.T) {
+func TestSnapshot_WithMask(t *testing.T) {
 	type User struct {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithMaskFields("password"))
+	s := snapshot.New(t, snapshot.WithMask("password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -85,19 +85,19 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithMaskPaths("friends[].password"))
+	s := snapshot.New(t, snapshot.WithMask("$.friends[].password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
 	})
 }
 
-func TestSnapshot_WithIgnoreFields(t *testing.T) {
+func TestSnapshot_WithIgnore(t *testing.T) {
 	type User struct {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithIgnoreFields("id"))
+	s := snapshot.New(t, snapshot.WithIgnore("id"))
 	s.Snap(&User{
 		ID:      10 + rand.Intn(90), // Ensure content length won't change (2 characters).
 		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
@@ -109,7 +109,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithIgnorePaths("friends[].id"))
+	s := snapshot.New(t, snapshot.WithIgnore("$.friends[].id"))
 	s.Snap(&User{
 		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
 	})
@@ -153,9 +153,8 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	opts := []snapshot.Options{
-		snapshot.WithIgnoreFields("id", "created"),
-		snapshot.WithMaskFields("password", "token"),
-		snapshot.WithMaskPaths("request.header.Authorization[]"),
+		snapshot.WithIgnore("id", "created"),
+		snapshot.WithMask("password", "token", "$.request.header.Authorization[]"),
 		snapshot.WithOutput(t.Output()),
 		snapshot.WithArtifact(true),
 	}
@@ -185,8 +184,8 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 	}
 
 	reg := snapshot.NewRegistry()
-	reg.Add(Foo{}, snapshot.WithMaskFields("foo"))
-	reg.Add(Bar{}, snapshot.WithMaskFields("bar"))
+	reg.Add(Foo{}, snapshot.WithMask("foo"))
+	reg.Add(Bar{}, snapshot.WithMask("bar"))
 	foo := Foo{"Foo", "Foo"}
 	bar := Bar{"Bar", "Bar"}
 	foop := &Foo{"Foo", "Foo"}

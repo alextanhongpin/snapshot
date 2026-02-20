@@ -23,26 +23,24 @@ type options struct {
 	writer    io.Writer
 
 	// Options.
-	artifact     bool
-	color        bool
-	filters      []string
-	ignoreFields []string
-	ignorePaths  []string
-	kind         string
-	mask         string
-	maskFields   []string
-	maskPaths    []string
-	name         string
-	notify       func(name string, data string)
-	update       bool
+	artifact       bool
+	color          bool
+	filters        []string
+	ignorePatterns []string
+	kind           string
+	maskPatterns   []string
+	maskValue      string
+	name           string
+	notify         func(name string, data string)
+	update         bool
 }
 
 func NewOptions() *options {
 	return &options{
-		color:    true,
-		kind:     "json",
-		mask:     "[REDACTED]",
-		registry: NewRegistry(),
+		color:     true,
+		kind:      "json",
+		maskValue: internal.MaskValue,
+		registry:  NewRegistry(),
 	}
 }
 
@@ -55,17 +53,15 @@ func (o *options) Clone() *options {
 		registry:  o.registry,
 		writer:    o.writer,
 
-		color:        o.color,
-		filters:      slices.Clone(o.filters),
-		ignoreFields: slices.Clone(o.ignoreFields),
-		ignorePaths:  slices.Clone(o.ignorePaths),
-		kind:         o.kind,
-		mask:         o.mask,
-		maskFields:   slices.Clone(o.maskFields),
-		maskPaths:    slices.Clone(o.maskPaths),
-		name:         o.name,
-		notify:       o.notify,
-		update:       o.update,
+		color:          o.color,
+		filters:        slices.Clone(o.filters),
+		ignorePatterns: slices.Clone(o.ignorePatterns),
+		kind:           o.kind,
+		maskValue:      o.maskValue,
+		maskPatterns:   slices.Clone(o.maskPatterns),
+		name:           o.name,
+		notify:         o.notify,
+		update:         o.update,
 	}
 }
 
@@ -92,8 +88,7 @@ func (o *options) Comparer() comparer {
 	}
 
 	return internal.NewComparer().
-		IgnoreFields(o.ignoreFields...).
-		IgnorePaths(o.ignorePaths...).
+		Ignore(o.ignorePatterns...).
 		Color(o.color).
 		On(o.notify)
 }
@@ -120,10 +115,9 @@ func (o *options) Transformer() transformer {
 	}
 
 	return internal.NewMasker().
-		Fields(o.maskFields...).
-		Mask(o.mask).
-		On(o.notify).
-		Paths(o.maskPaths...)
+		Mask(o.maskPatterns...).
+		MaskValue(o.maskValue).
+		On(o.notify)
 }
 
 func (o *options) build() *options {
@@ -191,33 +185,21 @@ func WithName(name string) Options {
 	}
 }
 
-func WithIgnoreFields(fields ...string) Options {
+func WithIgnore(patterns ...string) Options {
 	return func(o *options) {
-		o.ignoreFields = append(o.ignoreFields, fields...)
+		o.ignorePatterns = append(o.ignorePatterns, patterns...)
 	}
 }
 
-func WithIgnorePaths(paths ...string) Options {
+func WithMask(patterns ...string) Options {
 	return func(o *options) {
-		o.ignorePaths = append(o.ignorePaths, paths...)
+		o.maskPatterns = append(o.maskPatterns, patterns...)
 	}
 }
 
-func WithMaskFields(fields ...string) Options {
+func WithMaskValue(maskValue string) Options {
 	return func(o *options) {
-		o.maskFields = append(o.maskFields, fields...)
-	}
-}
-
-func WithMaskPaths(paths ...string) Options {
-	return func(o *options) {
-		o.maskPaths = append(o.maskPaths, paths...)
-	}
-}
-
-func WithMask(mask string) Options {
-	return func(o *options) {
-		o.mask = mask
+		o.maskValue = maskValue
 	}
 }
 

@@ -136,8 +136,8 @@ func (r *Runner) Snap(v any, opts ...Options) {
 
 func (r *Runner) snap(v any, opts *options) error {
 	opts = opts.apply(opts.registry.Get(v)...).build()
-	setMap(r.masked, false, append(opts.maskFields, opts.maskPaths...)...)
-	setMap(r.ignored, false, append(opts.ignoreFields, opts.ignorePaths...)...)
+	setMap(r.masked, false, opts.maskPatterns...)
+	setMap(r.ignored, false, opts.ignorePatterns...)
 
 	comparer := opts.comparer
 	filter := opts.filter
@@ -171,8 +171,8 @@ func (r *Runner) snap(v any, opts *options) error {
 	i := len(r.received.Files)
 	r.received.Files = append(r.received.Files, curr)
 	if len(r.snapshot.Files) < len(r.received.Files) {
-		setMap(r.masked, true, append(opts.maskFields, opts.maskPaths...)...)
-		setMap(r.ignored, true, append(opts.ignoreFields, opts.ignorePaths...)...)
+		setMap(r.masked, true, opts.maskPatterns...)
+		setMap(r.ignored, true, opts.ignorePatterns...)
 
 		return nil
 	}

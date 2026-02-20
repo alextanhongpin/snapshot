@@ -1,0 +1,15 @@
+Created 2026-02-20 13:48:59
+-- User.json --
+{
+ "id": 25,
+ "friends": [
+  {
+   "id": 76,
+   "friends": null
+  },
+  {
+   "id": 90,
+   "friends": null
+  }
+ ]
+}

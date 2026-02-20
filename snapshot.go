@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -29,11 +30,11 @@ type comparer interface {
 }
 
 type formatter interface {
-	Format(v any) ([]byte, string, error)
+	Format(v any, kind string) ([]byte, error)
 }
 
 type parser interface {
-	Parse(kind string, b []byte) (any, error)
+	Parse(b []byte, kind string) (any, error)
 }
 
 type transformer interface {
@@ -41,13 +42,13 @@ type transformer interface {
 }
 
 type Runner struct {
-	options  *options
 	dest     string
+	ignored  map[string]bool
+	masked   map[string]bool
+	options  *options
 	received *txtar.Archive
 	snapshot *txtar.Archive
 	t        *testing.T
-	masked   map[string]bool
-	ignored  map[string]bool
 }
 
 func New(t *testing.T, opts ...Options) *Runner {
@@ -65,6 +66,17 @@ func New(t *testing.T, opts ...Options) *Runner {
 	}
 	r.masked = r.options.masked
 	r.ignored = r.options.ignored
+	r.options.notify = func(name, data string) {
+		switch name {
+		case "masker":
+			r.masked[data] = true
+		case "comparer":
+			r.ignored[data] = true
+		default:
+			log.Fatalf("unhandled notify event: %s", name)
+		}
+
+	}
 	err := r.init()
 	if err != nil {
 		t.Fatal(err)
@@ -131,18 +143,20 @@ func (r *Runner) Snap(v any, opts ...Options) {
 
 func (r *Runner) snap(v any, opts *options) error {
 	opts = opts.apply(opts.registry.Get(v)...).build()
-	name := cmp.Or(opts.name, getTypeName(v))
+
 	comparer := opts.comparer
 	filter := opts.filter
 	formatter := opts.formatter
-	parse := opts.parser
+	kind := opts.kind
 	mask := opts.masker
+	name := cmp.Or(opts.name, getTypeName(v))
+	parse := opts.parser
 
 	if err := mask.Transform(&v); err != nil {
 		return err
 	}
 
-	b, kind, err := formatter.Format(v)
+	b, err := formatter.Format(v, kind)
 	if err != nil {
 		return err
 	}
@@ -170,8 +184,8 @@ func (r *Runner) snap(v any, opts *options) error {
 		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
-	want, wantErr := parse.Parse(kind, prev.Data)
-	got, gotErr := parse.Parse(kind, curr.Data)
+	want, wantErr := parse.Parse(prev.Data, kind)
+	got, gotErr := parse.Parse(curr.Data, kind)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}

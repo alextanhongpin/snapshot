@@ -19,6 +19,7 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 		}
 
 		next.ServeHTTP(w, r)
+		// Reset body.
 		r.Body = io.NopCloser(bytes.NewReader(rb))
 
 		rr, ok := w.(*httptest.ResponseRecorder)
@@ -35,8 +36,8 @@ func (runner *Runner) HTTP(next http.Handler, opts ...Options) http.Handler {
 
 		opt := runner.options.Clone().apply(opts...)
 		return cmp.Or(
-			runner.snap(internal.NewRequest(r), opt),
-			runner.snap(internal.NewResponse(resp), opt),
+			runner.snap(internal.NewRequest(r), opt.apply(WithKind("request.http"))),
+			runner.snap(internal.NewResponse(resp), opt.apply(WithKind("response.http"))),
 		)
 	}
 

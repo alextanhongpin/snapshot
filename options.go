@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	NewJsonFormatter = internal.NewJsonFormatter
-	NewYamlFormatter = internal.NewYamlFormatter
-	NewComparer      = internal.NewComparer
+	NewComparer  = internal.NewComparer
+	NewFormatter = internal.NewFormatter
+	NewParser    = internal.NewParser
 )
 
 type options struct {
@@ -29,19 +29,20 @@ type options struct {
 	ignoreFields []string
 	ignorePaths  []string
 	ignored      map[string]bool
+	kind         string
 	mask         string
 	maskFields   []string
 	maskPaths    []string
 	masked       map[string]bool
 	name         string
-	pretty       bool
+	notify       func(name string, data string)
 	update       bool
 }
 
 func NewOptions() *options {
 	return &options{
-		pretty:   true,
 		color:    true,
+		kind:     "json",
 		mask:     "[REDACTED]",
 		registry: NewRegistry(),
 	}
@@ -66,7 +67,6 @@ func (o *options) Clone() *options {
 		maskPaths:    slices.Clone(o.maskPaths),
 		masked:       o.masked,
 		name:         o.name,
-		pretty:       o.pretty,
 		update:       o.update,
 	}
 }
@@ -96,8 +96,8 @@ func (o *options) Comparer() comparer {
 	return internal.NewComparer().
 		IgnoreFields(o.ignoreFields...).
 		IgnorePaths(o.ignorePaths...).
-		Ignored(o.ignored).
-		Color(o.color)
+		Color(o.color).
+		On(o.notify)
 }
 
 func (o *options) Formatter() formatter {
@@ -105,8 +105,7 @@ func (o *options) Formatter() formatter {
 		return o.formatter
 	}
 
-	return internal.NewJsonFormatter().
-		Pretty(o.pretty)
+	return internal.NewFormatter()
 }
 
 func (o *options) Parser() parser {
@@ -114,7 +113,7 @@ func (o *options) Parser() parser {
 		return o.parser
 	}
 
-	return internal.NewAnyParser()
+	return internal.NewParser()
 }
 
 func (o *options) Transformer() transformer {
@@ -125,17 +124,27 @@ func (o *options) Transformer() transformer {
 	return internal.NewMasker().
 		Fields(o.maskFields...).
 		Mask(o.mask).
-		Masked(o.masked).
+		On(o.notify).
 		Paths(o.maskPaths...)
 }
 
 func (o *options) build() *options {
 	opt := o.Clone()
 	opt.comparer = opt.Comparer()
-	opt.formatter = opt.Formatter()
 	opt.filter = opt.Filter()
+	opt.formatter = opt.Formatter()
 	opt.masker = opt.Transformer()
 	opt.parser = opt.Parser()
+	for _, p := range append(opt.maskFields, opt.maskPaths...) {
+		if _, ok := opt.masked[p]; !ok {
+			opt.masked[p] = false
+		}
+	}
+	for _, p := range append(opt.ignoreFields, opt.ignorePaths...) {
+		if _, ok := opt.ignored[p]; !ok {
+			opt.ignored[p] = false
+		}
+	}
 	return opt
 }
 
@@ -151,6 +160,12 @@ type Options func(*options)
 func WithUpdate(update bool) Options {
 	return func(o *options) {
 		o.update = update
+	}
+}
+
+func WithKind(kind string) Options {
+	return func(o *options) {
+		o.kind = kind
 	}
 }
 
@@ -227,12 +242,6 @@ func WithMask(mask string) Options {
 func WithMasked(masked map[string]bool) Options {
 	return func(o *options) {
 		o.masked = masked
-	}
-}
-
-func WithPretty(pretty bool) Options {
-	return func(o *options) {
-		o.pretty = pretty
 	}
 }
 

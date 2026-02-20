@@ -5,37 +5,23 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"strconv"
 )
 
-type impl interface {
-	formattable
-	json.Marshaler
-	json.Unmarshaler
-}
+var (
+	_ json.Marshaler   = (*Request)(nil)
+	_ json.Unmarshaler = (*Request)(nil)
+	_ json.Marshaler   = (*Response)(nil)
+	_ json.Unmarshaler = (*Response)(nil)
+)
 
 type Request struct {
 	r *http.Request
 }
 
-var (
-	_ impl = (*Request)(nil)
-	_ impl = (*Response)(nil)
-)
-
 func NewRequest(r *http.Request) *Request {
 	return &Request{r: r}
-}
-
-func (r *Request) Format() ([]byte, string, error) {
-	b, err := httputil.DumpRequest(r.r, true)
-	if err != nil {
-		return nil, "", err
-	}
-
-	return b, "request.http", nil
 }
 
 type requestJSON struct {
@@ -71,22 +57,24 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 }
 
 func (req *Request) UnmarshalJSON(b []byte) error {
+	r := req.r
+
 	var data requestJSON
 	if err := json.Unmarshal(b, &data); err != nil {
 		return err
 	}
-	r := req.r
 
-	r.Header = data.Request.Header
-	r.URL.RawQuery = data.Request.Query.Encode()
-	r.RequestURI = r.URL.RequestURI()
-	r.Trailer = data.Request.Trailer
 	body, err := indentJSON(data.Request.Body)
 	if err != nil {
 		return err
 	}
+
 	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.Header = data.Request.Header
 	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	r.RequestURI = r.URL.RequestURI()
+	r.Trailer = data.Request.Trailer
+	r.URL.RawQuery = data.Request.Query.Encode()
 
 	return nil
 }
@@ -97,15 +85,6 @@ type Response struct {
 
 func NewResponse(w *http.Response) *Response {
 	return &Response{w}
-}
-
-func (r *Response) Format() ([]byte, string, error) {
-	b, err := httputil.DumpResponse(r.w, true)
-	if err != nil {
-		return nil, "", err
-	}
-
-	return b, "response.http", nil
 }
 
 type responseJSON struct {
@@ -133,26 +112,28 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 	}
 
 	data.Response.Header = w.Header
-	data.Response.Trailer = w.Trailer
 	data.Response.Status = w.Status
 	data.Response.StatusCode = w.StatusCode
+	data.Response.Trailer = w.Trailer
 	return json.Marshal(data)
 }
 
 func (r *Response) UnmarshalJSON(b []byte) error {
+	w := r.w
+
 	var data responseJSON
 	if err := json.Unmarshal(b, &data); err != nil {
 		return err
 	}
 
-	r.w.Header = data.Response.Header
-	r.w.Trailer = data.Response.Trailer
 	body, err := indentJSON(data.Response.Body)
 	if err != nil {
 		return err
 	}
-	r.w.Body = io.NopCloser(bytes.NewReader(body))
-	r.w.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	w.Body = io.NopCloser(bytes.NewReader(body))
+	w.Header = data.Response.Header
+	w.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	w.Trailer = data.Response.Trailer
 	return nil
 }
 

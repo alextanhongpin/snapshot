@@ -48,12 +48,12 @@ func (f *Formatter) Format(v any, kind string) ([]byte, error) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("Formatter.FormatError: kind=%s err=%w", kind, err)
+			return nil, fmt.Errorf("Formatter.FormatError: kind=%s cause=%w", kind, err)
 		}
 		return b, nil
 	}
 
-	return nil, fmt.Errorf("Formatter.FormatError: kind=%s err=%w", kind, errors.ErrUnsupported)
+	return nil, fmt.Errorf("Formatter.FormatError: kind=%s cause=%w", kind, errors.ErrUnsupported)
 }
 
 type YamlFormatter struct{}
@@ -99,7 +99,11 @@ func (f *ResponseFormatter) Format(v any, kind string) ([]byte, error) {
 		return nil, fmt.Errorf("ResponseFormatter.FormatError: invalid type %T", v)
 	}
 
-	return httputil.DumpResponse(r.w, true)
+	b, err := httputil.DumpResponse(r.w, true)
+	if err != nil {
+		return nil, fmt.Errorf("ResponseFormatter.FormatError/httputil.DumpResponse: %w", err)
+	}
+	return b, nil
 }
 
 func indentJSON(b []byte) ([]byte, error) {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 var (
@@ -110,8 +111,15 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 		_ = w.Body.Close()
+
 		if len(b) > 0 {
-			data.Response.Body = b
+
+			if json.Valid(b) {
+				data.Response.Body = b
+			} else {
+				// E.g. text, html...
+				data.Response.Body = json.RawMessage(strconv.Quote(string(b)))
+			}
 		}
 	}
 
@@ -119,7 +127,11 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 	data.Response.Status = w.Status
 	data.Response.StatusCode = w.StatusCode
 	data.Response.Trailer = w.Trailer
-	return json.Marshal(data)
+	b, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
 }
 
 func (r *Response) UnmarshalJSON(b []byte) error {
@@ -134,8 +146,17 @@ func (r *Response) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return err
 	}
+
+	if isDoubleQuoted(string(body)) {
+		s, err := strconv.Unquote(string(body))
+		if err != nil {
+			return err
+		}
+		body = json.RawMessage(s)
+	}
 	w.Body = io.NopCloser(bytes.NewReader(body))
 	w.Header = data.Response.Header
+	w.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	w.Trailer = data.Response.Trailer
 	return nil
 }
@@ -172,4 +193,12 @@ func ReadRequestBody(r *http.Request) ([]byte, error) {
 	r.Body = io.NopCloser(bytes.NewReader(b))
 
 	return b, nil
+}
+
+func isDoubleQuoted(s string) bool {
+	// A quoted string must be at least 2 characters long (e.g., "").
+	if len(s) < 2 {
+		return false
+	}
+	return strings.HasPrefix(s, `"`) && strings.HasSuffix(s, `"`)
 }

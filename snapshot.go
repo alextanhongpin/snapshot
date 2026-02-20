@@ -57,15 +57,9 @@ func New(t *testing.T, opts ...Options) *Runner {
 		options: NewOptions().apply(opts...),
 		dest:    filepath.Join("testdata", t.Name()+".snap"),
 		t:       t,
+		masked:  make(map[string]bool),
+		ignored: make(map[string]bool),
 	}
-	if r.options.masked == nil {
-		r.options.masked = make(map[string]bool)
-	}
-	if r.options.ignored == nil {
-		r.options.ignored = make(map[string]bool)
-	}
-	r.masked = r.options.masked
-	r.ignored = r.options.ignored
 	r.options.notify = func(name, data string) {
 		switch name {
 		case "masker":
@@ -75,7 +69,6 @@ func New(t *testing.T, opts ...Options) *Runner {
 		default:
 			log.Fatalf("unhandled notify event: %s", name)
 		}
-
 	}
 	err := r.init()
 	if err != nil {
@@ -143,6 +136,8 @@ func (r *Runner) Snap(v any, opts ...Options) {
 
 func (r *Runner) snap(v any, opts *options) error {
 	opts = opts.apply(opts.registry.Get(v)...).build()
+	setMap(r.masked, false, append(opts.maskFields, opts.maskPaths...)...)
+	setMap(r.ignored, false, append(opts.ignoreFields, opts.ignorePaths...)...)
 
 	comparer := opts.comparer
 	filter := opts.filter
@@ -176,6 +171,9 @@ func (r *Runner) snap(v any, opts *options) error {
 	i := len(r.received.Files)
 	r.received.Files = append(r.received.Files, curr)
 	if len(r.snapshot.Files) < len(r.received.Files) {
+		setMap(r.masked, true, append(opts.maskFields, opts.maskPaths...)...)
+		setMap(r.ignored, true, append(opts.ignoreFields, opts.ignorePaths...)...)
+
 		return nil
 	}
 
@@ -249,6 +247,12 @@ func (r *Runner) init() error {
 	r.received = newTxtar(comment)
 
 	return nil
+}
+
+func setMap(m map[string]bool, value bool, fields ...string) {
+	for _, f := range fields {
+		m[f] = m[f] || value
+	}
 }
 
 func getTypeName(v any) string {

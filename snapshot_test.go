@@ -115,7 +115,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 	})
 }
 
-func TestHTTP(t *testing.T) {
+func TestSnapshot_HTTP(t *testing.T) {
 	type Request struct {
 		ID       int    `json:"id"`
 		Password string `json:"password"`

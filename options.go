@@ -28,12 +28,10 @@ type options struct {
 	filters      []string
 	ignoreFields []string
 	ignorePaths  []string
-	ignored      map[string]bool
 	kind         string
 	mask         string
 	maskFields   []string
 	maskPaths    []string
-	masked       map[string]bool
 	name         string
 	notify       func(name string, data string)
 	update       bool
@@ -61,12 +59,12 @@ func (o *options) Clone() *options {
 		filters:      slices.Clone(o.filters),
 		ignoreFields: slices.Clone(o.ignoreFields),
 		ignorePaths:  slices.Clone(o.ignorePaths),
-		ignored:      o.ignored,
+		kind:         o.kind,
 		mask:         o.mask,
 		maskFields:   slices.Clone(o.maskFields),
 		maskPaths:    slices.Clone(o.maskPaths),
-		masked:       o.masked,
 		name:         o.name,
+		notify:       o.notify,
 		update:       o.update,
 	}
 }
@@ -135,16 +133,6 @@ func (o *options) build() *options {
 	opt.formatter = opt.Formatter()
 	opt.masker = opt.Transformer()
 	opt.parser = opt.Parser()
-	for _, p := range append(opt.maskFields, opt.maskPaths...) {
-		if _, ok := opt.masked[p]; !ok {
-			opt.masked[p] = false
-		}
-	}
-	for _, p := range append(opt.ignoreFields, opt.ignorePaths...) {
-		if _, ok := opt.ignored[p]; !ok {
-			opt.ignored[p] = false
-		}
-	}
 	return opt
 }
 
@@ -215,12 +203,6 @@ func WithIgnorePaths(paths ...string) Options {
 	}
 }
 
-func WithIgnored(ignored map[string]bool) Options {
-	return func(o *options) {
-		o.ignored = ignored
-	}
-}
-
 func WithMaskFields(fields ...string) Options {
 	return func(o *options) {
 		o.maskFields = append(o.maskFields, fields...)
@@ -236,12 +218,6 @@ func WithMaskPaths(paths ...string) Options {
 func WithMask(mask string) Options {
 	return func(o *options) {
 		o.mask = mask
-	}
-}
-
-func WithMasked(masked map[string]bool) Options {
-	return func(o *options) {
-		o.masked = masked
 	}
 }
 

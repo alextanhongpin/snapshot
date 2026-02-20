@@ -77,7 +77,6 @@ func (c *Comparer) ignorePaths(paths []string) cmp.Option {
 
 func (c *Comparer) ignoreFields(fields []string) cmp.Option {
 	return cmp.FilterPath(func(p cmp.Path) bool {
-
 		paths := normalizePath(p)
 		path, _ := paths.Last()
 		field := path.String()

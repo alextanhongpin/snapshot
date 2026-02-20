@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/http/httputil"
 
 	"go.yaml.in/yaml/v4"
@@ -81,12 +80,12 @@ func (f *RequestFormatter) Format(v any, kind string) ([]byte, error) {
 	if kind != "request.http" {
 		return nil, errors.ErrUnsupported
 	}
-	r, ok := v.(*http.Request)
+	r, ok := v.(*Request)
 	if !ok {
 		return nil, fmt.Errorf("RequestFormatter.FormatError: invalid type %T", v)
 	}
 
-	return httputil.DumpRequest(r, true)
+	return httputil.DumpRequest(r.r, true)
 }
 
 type ResponseFormatter struct{}
@@ -95,12 +94,12 @@ func (f *ResponseFormatter) Format(v any, kind string) ([]byte, error) {
 	if kind != "response.http" {
 		return nil, errors.ErrUnsupported
 	}
-	r, ok := v.(*http.Response)
+	r, ok := v.(*Response)
 	if !ok {
 		return nil, fmt.Errorf("ResponseFormatter.FormatError: invalid type %T", v)
 	}
 
-	return httputil.DumpResponse(r, true)
+	return httputil.DumpResponse(r.w, true)
 }
 
 func indentJSON(b []byte) ([]byte, error) {

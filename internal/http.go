@@ -45,7 +45,9 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 		_ = r.Body.Close()
-		data.Request.Body = b
+		if len(b) > 0 {
+			data.Request.Body = b
+		}
 	}
 
 	data.Request.Header = r.Header
@@ -108,7 +110,9 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 		_ = w.Body.Close()
-		data.Response.Body = b
+		if len(b) > 0 {
+			data.Response.Body = b
+		}
 	}
 
 	data.Response.Header = w.Header
@@ -132,7 +136,6 @@ func (r *Response) UnmarshalJSON(b []byte) error {
 	}
 	w.Body = io.NopCloser(bytes.NewReader(body))
 	w.Header = data.Response.Header
-	w.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	w.Trailer = data.Response.Trailer
 	return nil
 }

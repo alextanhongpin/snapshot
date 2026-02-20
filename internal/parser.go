@@ -87,6 +87,8 @@ func (p *RequestParser) Parse(b []byte, kind string) (a any, err error) {
 	if err != nil {
 		return nil, err
 	}
+	// Exclude content-length since the value could be dynamic.
+	r.Header.Del("Content-Length")
 	a, err = asAny(NewRequest(r))
 	return
 }

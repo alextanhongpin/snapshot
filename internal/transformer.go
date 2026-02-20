@@ -76,25 +76,12 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 }
 
 func asAny(v any) (a any, err error) {
-	switch m := v.(type) {
-	case []byte:
-		if !json.Valid(m) {
-			return m, nil
-		}
-		err = json.Unmarshal(m, &a)
-	case json.RawMessage:
-		if !json.Valid(m) {
-			return m, nil
-		}
-		err = json.Unmarshal(m, &a)
-	default:
-		var b []byte
-		b, err = json.Marshal(m)
-		if err != nil {
-			return nil, err
-		}
-
-		err = json.Unmarshal(b, &a)
+	var b []byte
+	b, err = json.Marshal(v)
+	if err != nil {
+		return nil, err
 	}
+
+	err = json.Unmarshal(b, &a)
 	return
 }

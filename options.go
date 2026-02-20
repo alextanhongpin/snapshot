@@ -1,8 +1,10 @@
 package snapshot
 
 import (
+	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/alextanhongpin/snapshot/internal"
 )
@@ -192,12 +194,14 @@ func WithName(name string) Options {
 }
 
 func WithIgnore(patterns ...string) Options {
+	mustValidatePatterns(patterns...)
 	return func(o *options) {
 		o.ignorePatterns = append(o.ignorePatterns, patterns...)
 	}
 }
 
 func WithMask(patterns ...string) Options {
+	mustValidatePatterns(patterns...)
 	return func(o *options) {
 		o.maskPatterns = append(o.maskPatterns, patterns...)
 	}
@@ -231,4 +235,19 @@ func WithRegistry(registry *Registry) Options {
 	return func(o *options) {
 		o.registry = registry
 	}
+}
+
+func mustValidatePatterns(patterns ...string) {
+	if err := validatePatterns(patterns...); err != nil {
+		panic(err)
+	}
+}
+
+func validatePatterns(patterns ...string) error {
+	for _, p := range patterns {
+		if strings.Contains(p, ".") && !strings.HasPrefix(p, "$.") {
+			return fmt.Errorf("pattern must be relative basename, e.g. `field` or `arrayField[]` or absolute path, e.g. `$.base.path[]`")
+		}
+	}
+	return nil
 }

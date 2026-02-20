@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,8 +101,8 @@ func TestSnapshot_WithIgnore(t *testing.T) {
 	}
 	s := snapshot.New(t, snapshot.WithIgnore("id"))
 	s.Snap(&User{
-		ID:      10 + rand.Intn(90), // Ensure content length won't change (2 characters).
-		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
+		ID:      rand.Intn(1000),
+		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
 }
 
@@ -112,8 +113,46 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 	}
 	s := snapshot.New(t, snapshot.WithIgnore("$.friends[].id"))
 	s.Snap(&User{
-		Friends: []*User{{ID: 10 + rand.Intn(90)}, {ID: 10 + rand.Intn(90)}},
+		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
+}
+
+func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
+	body := strings.Repeat("foo", rand.Intn(10))
+	b, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", bytes.NewReader(b))
+	wr := httptest.NewRecorder()
+
+	h := func(w http.ResponseWriter, r *http.Request) {
+		var body string
+		err := json.NewDecoder(r.Body).Decode(&body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		_ = json.NewEncoder(w).Encode(body)
+	}
+
+	opts := []snapshot.Options{
+		snapshot.WithOutput(t.Output()),
+		snapshot.WithIgnore("$.request.body", "$.response.body"),
+	}
+	snap := snapshot.New(t, opts...)
+	hf := snap.HTTP(http.HandlerFunc(h))
+	hf.ServeHTTP(wr, r)
+
+	w := wr.Result()
+	b, err = io.ReadAll(w.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("Response:", string(b))
+	t.Log(w.Status)
+
+	snap.Snap(w.Status)
 }
 
 func TestSnapshot_HTTP(t *testing.T) {
@@ -129,7 +168,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	b, err := json.Marshal(&Request{
-		ID:       10 + rand.Intn(90),
+		ID:       rand.Intn(1000),
 		Password: "secret",
 	})
 	if err != nil {

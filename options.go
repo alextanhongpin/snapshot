@@ -9,9 +9,13 @@ import (
 
 var (
 	NewComparer  = internal.NewComparer
+	NewFilter    = internal.NewFilter
 	NewFormatter = internal.NewFormatter
+	NewMasker    = internal.NewMasker
 	NewParser    = internal.NewParser
 )
+
+type DiffError = internal.DiffError
 
 type options struct {
 	comparer  comparer

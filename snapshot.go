@@ -173,7 +173,6 @@ func (r *Runner) snap(v any, opts *options) error {
 	if len(r.snapshot.Files) < len(r.received.Files) {
 		setMap(r.masked, true, opts.maskPatterns...)
 		setMap(r.ignored, true, opts.ignorePatterns...)
-
 		return nil
 	}
 

@@ -207,14 +207,14 @@ func (c *custom) kind() string {
 }
 
 func (c *custom) Parse(b []byte, kind string) (any, error) {
-	if c.kind() != kind {
+	if kind != c.kind() {
 		return nil, errors.ErrUnsupported
 	}
-	return string(b), nil
+	return string(bytes.TrimSpace(b)), nil
 }
 
 func (c *custom) Format(v any, kind string) ([]byte, error) {
-	if c.kind() != kind {
+	if kind != c.kind() {
 		return nil, errors.ErrUnsupported
 	}
 	return []byte("custom"), nil
@@ -222,9 +222,9 @@ func (c *custom) Format(v any, kind string) ([]byte, error) {
 
 func TestSnapshot_WithCustom(t *testing.T) {
 	snap := snapshot.New(t,
+		snapshot.WithFormatter(&custom{}),
 		snapshot.WithKind("custom"),
 		snapshot.WithParser(&custom{}),
-		snapshot.WithFormatter(&custom{}),
 	)
 	snap.Snap("foo")
 	snap.Snap(1)

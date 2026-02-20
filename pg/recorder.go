@@ -5,6 +5,8 @@ import (
 	"database/sql"
 )
 
+type DBTX = dbtx
+
 type dbtx interface {
 	Exec(query string, args ...any) (sql.Result, error)
 	Prepare(query string) (*sql.Stmt, error)
@@ -29,6 +31,10 @@ type SQLRecorder struct {
 	snap snapshot
 }
 
+func NewSQLRecorder(db dbtx, snap snapshot) dbtx {
+	return NewDB(db, &SQLRecorder{snap})
+}
+
 func (r *SQLRecorder) Record(method string, query string, args ...any) {
 	s, err := NewSQL(query, args...)
 	if err != nil {
@@ -42,7 +48,7 @@ type DB struct {
 	db  dbtx
 }
 
-func NewDBRecorder(db dbtx, rec recorder) *DB {
+func NewDB(db dbtx, rec recorder) *DB {
 	return &DB{db: db, rec: rec}
 }
 

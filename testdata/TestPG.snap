@@ -1,0 +1,13 @@
+Created 2026-02-20 21:02:39
+-- SQL.json --
+{
+  "Args": {},
+  "Hash": "9c0866b3d00afc7b",
+  "Query": "SELECT 1 + 1"
+}
+-- SQL.json --
+{
+  "Args": {},
+  "Hash": "9c0866b3d00afc7b",
+  "Query": "SELECT 1 + 1"
+}

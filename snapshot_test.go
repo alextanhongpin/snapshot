@@ -66,7 +66,7 @@ func TestSnapshot_yaml(t *testing.T) {
 }
 
 func TestSnapshot_WithFilter(t *testing.T) {
-	s := snapshot.New(t, snapshot.WithFilters(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
+	s := snapshot.New(t, snapshot.Filters(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
 	s.Snap("The password is 123456")
 }
 
@@ -75,7 +75,7 @@ func TestSnapshot_WithMaskFields(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithMask("password"))
+	s := snapshot.New(t, snapshot.Mask("password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -87,7 +87,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithMask("$.friends[].password"))
+	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
 	s.Snap(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -99,7 +99,7 @@ func TestSnapshot_WithIgnoreFields(t *testing.T) {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithIgnore("id"))
+	s := snapshot.New(t, snapshot.Ignore("id"))
 	s.Snap(&User{
 		ID:      rand.Intn(1000),
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
@@ -111,7 +111,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.WithIgnore("$.friends[].id"))
+	s := snapshot.New(t, snapshot.Ignore("$.friends[].id"))
 	s.Snap(&User{
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
@@ -137,8 +137,8 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	}
 
 	opts := []snapshot.Options{
-		snapshot.WithOutput(t.Output()),
-		snapshot.WithIgnore("$.request.body", "$.response.body"),
+		snapshot.Output(t.Output()),
+		snapshot.Ignore("$.request.body", "$.response.body"),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -193,10 +193,10 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	opts := []snapshot.Options{
-		snapshot.WithIgnore("id", "created"),
-		snapshot.WithMask("password", "token", "$.request.header.Authorization[]"),
-		snapshot.WithOutput(t.Output()),
-		snapshot.WithArtifactDir(t.ArtifactDir()),
+		snapshot.Ignore("id", "created"),
+		snapshot.Mask("password", "token", "$.request.header.Authorization[]"),
+		snapshot.Output(t.Output()),
+		snapshot.ArtifactDir(t.ArtifactDir()),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -224,15 +224,15 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 	}
 
 	reg := snapshot.NewRegistry()
-	reg.Add(Foo{}, snapshot.WithMask("foo"))
-	reg.Add(Bar{}, snapshot.WithMask("bar"))
+	reg.Add(Foo{}, snapshot.Mask("foo"))
+	reg.Add(Bar{}, snapshot.Mask("bar"))
 	foo := Foo{"Foo", "Foo"}
 	bar := Bar{"Bar", "Bar"}
 	foop := &Foo{"Foo", "Foo"}
 
 	snap := snapshot.New(t,
-		snapshot.WithRegistry(reg),
-		snapshot.WithOutput(t.Output()),
+		snapshot.Registry(reg),
+		snapshot.Output(t.Output()),
 	)
 	snap.Snap(foo)
 	snap.Snap(bar)
@@ -261,9 +261,9 @@ func (c *custom) Format(v any, kind string) ([]byte, error) {
 
 func TestSnapshot_WithCustom(t *testing.T) {
 	snap := snapshot.New(t,
-		snapshot.WithFormatter(&custom{}),
-		snapshot.WithKind("custom"),
-		snapshot.WithParser(&custom{}),
+		snapshot.Formatter(&custom{}),
+		snapshot.Kind("custom"),
+		snapshot.Parser(&custom{}),
 	)
 	snap.Snap("foo")
 	snap.Snap(1)

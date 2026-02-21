@@ -28,8 +28,8 @@ func TestSnapshot_RoundTrip(t *testing.T) {
 
 	// Dump using round tripper (doesn't consume request body).
 	snap := snapshot.New(t,
-		snapshot.WithIgnore("$.response.header.Date[]"),
-		snapshot.WithOutput(t.Output()),
+		snapshot.Ignore("$.response.header.Date[]"),
+		snapshot.Output(t.Output()),
 	)
 	client := &http.Client{
 		Transport: snap.RoundTrip(http.DefaultTransport),

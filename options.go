@@ -12,24 +12,6 @@ var (
 	NewParser    = internal.NewParser
 	NewRegistry  = internal.NewRegistry
 
-	// TODO: Remove the With...
-	WithArtifactDir = internal.WithArtifactDir
-	WithColor       = internal.WithColor
-	WithComparer    = internal.WithComparer
-	WithFilters     = internal.WithFilters
-	WithFormatter   = internal.WithFormatter
-	WithIgnore      = internal.WithIgnore
-	WithKind        = internal.WithKind
-	WithMask        = internal.WithMask
-	WithMaskValue   = internal.WithMaskValue
-	WithName        = internal.WithName
-	WithOutput      = internal.WithOutput
-	WithOutputDir   = internal.WithOutputDir
-	WithOutputFile  = internal.WithOutputFile
-	WithParser      = internal.WithParser
-	WithRegistry    = internal.WithRegistry
-	WithUpdate      = internal.WithUpdate
-
 	ArtifactDir = internal.WithArtifactDir
 	Color       = internal.WithColor
 	Comparer    = internal.WithComparer
@@ -46,7 +28,9 @@ var (
 	Parser      = internal.WithParser
 	Registry    = internal.WithRegistry
 	Update      = internal.WithUpdate
-	//KindYAML = internal.WithKind("yaml")
+
+	YAML = internal.WithKind(internal.KindYAML)
+	JSON = internal.WithKind(internal.KindJSON)
 )
 
 type Options = internal.Options

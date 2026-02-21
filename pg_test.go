@@ -27,7 +27,7 @@ func (w *snapWrapper) Snap(v any) {
 
 func TestPG(t *testing.T) {
 	opts := []snapshot.Options{
-		snapshot.WithKind("yaml"),
+		snapshot.YAML,
 	}
 	snap := snapshot.New(t, opts...)
 	db := snap.DB(new(mockDB), pg.Transform)

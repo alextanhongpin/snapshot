@@ -58,6 +58,8 @@ func (r *Runner) Save() error {
 		}
 	}
 
+	// TODO: dry-run?
+
 	snap, recv := len(r.snapshot.Files), len(r.received.Files)
 	ok := r.options.update || snap < recv
 	if !ok {

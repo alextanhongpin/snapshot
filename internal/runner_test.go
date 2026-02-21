@@ -24,3 +24,19 @@ func TestRunner(t *testing.T) {
 	}
 	t.Log(diffError.Message)
 }
+
+func TestRunner_LocalOptions(t *testing.T) {
+	type data struct {
+		Name string `json:"name"`
+	}
+
+	snap := NewRunner(WithIgnore("foo"))
+	err := snap.Snap(data{Name: "Alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = snap.Snap(data{Name: "Alice"}, WithIgnore("foo"))
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("want %v, got %v", ErrNotFound, err)
+	}
+}

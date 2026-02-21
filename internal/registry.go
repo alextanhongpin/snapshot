@@ -1,4 +1,4 @@
-package snapshot
+package internal
 
 import "reflect"
 

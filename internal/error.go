@@ -1,8 +1,14 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+)
+
+var (
+	ErrOutOfOrder = errors.New("snapshot: out of order")
+	ErrNotFound   = errors.New("snapshot: not found")
 )
 
 type DiffError struct {

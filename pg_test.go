@@ -18,11 +18,11 @@ func (m *mockDB) Exec(query string, args ...any) (sql.Result, error) {
 }
 
 type snapWrapper struct {
-	*snapshot.Runner
+	*snapshot.S
 }
 
 func (w *snapWrapper) Snap(v any) {
-	w.Runner.Snap(v)
+	w.S.Snap(v)
 }
 
 func TestPG(t *testing.T) {

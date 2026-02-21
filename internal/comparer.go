@@ -6,6 +6,14 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+var ComparerName = "comparer"
+
+type comparer interface {
+	Compare(want, got any) error
+}
+
+var _ comparer = (*Comparer)(nil)
+
 type Comparer struct {
 	color   bool
 	name    string
@@ -15,7 +23,7 @@ type Comparer struct {
 
 func NewComparer() *Comparer {
 	return &Comparer{
-		name:   "comparer",
+		name:   ComparerName,
 		notify: func(string, string) {},
 	}
 }

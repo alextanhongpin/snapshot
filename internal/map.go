@@ -3,8 +3,38 @@ package internal
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
+
+type KV map[string]map[string]struct{}
+
+func NewKV() KV {
+	return make(KV)
+}
+
+func (kv KV) Add(key string, values ...string) {
+	if _, ok := kv[key]; !ok {
+		kv[key] = make(map[string]struct{})
+	}
+	for _, v := range values {
+		kv[key][v] = struct{}{}
+	}
+}
+
+func (kv KV) Remove(key string, values ...string) {
+	if _, ok := kv[key]; !ok {
+		return
+	}
+	for _, v := range values {
+		delete(kv[key], v)
+	}
+}
+
+func (kv KV) Values(key string) []string {
+	return slices.Sorted(maps.Keys(kv[key]))
+}
 
 type Map = map[string]any
 

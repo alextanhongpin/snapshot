@@ -10,7 +10,10 @@ type transformer interface {
 	Transform(any) error
 }
 
-var MaskValue = "[REDACTED]"
+var (
+	MaskValue  = "[REDACTED]"
+	MaskerName = "masker"
+)
 
 var _ transformer = (*Masker)(nil)
 
@@ -24,7 +27,7 @@ type Masker struct {
 func NewMasker() *Masker {
 	return &Masker{
 		value:  MaskValue,
-		name:   "masker",
+		name:   MaskerName,
 		notify: func(string, string) {},
 	}
 }

@@ -4,6 +4,12 @@ import (
 	"regexp"
 )
 
+type filter interface {
+	Filter([]byte) []byte
+}
+
+var _ filter = (*Filter)(nil)
+
 type Filter struct {
 	patterns     []*regexp.Regexp
 	replacements []string

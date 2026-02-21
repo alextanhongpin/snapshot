@@ -196,7 +196,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 		snapshot.WithIgnore("id", "created"),
 		snapshot.WithMask("password", "token", "$.request.header.Authorization[]"),
 		snapshot.WithOutput(t.Output()),
-		snapshot.WithArtifact(true),
+		snapshot.WithArtifactDir(t.ArtifactDir()),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))

@@ -1,13 +1,11 @@
-package pg
+package internal
 
 import (
 	"context"
 	"database/sql"
 )
 
-type DBTX = dbtx
-
-type dbtx interface {
+type DBTX interface {
 	Exec(query string, args ...any) (sql.Result, error)
 	Prepare(query string) (*sql.Stmt, error)
 	Query(query string, args ...any) (*sql.Rows, error)
@@ -19,41 +17,23 @@ type dbtx interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-type snapshot interface {
-	Snap(any)
-}
-
 type recorder interface {
 	Record(method, query string, args ...any)
 }
 
-type SQLRecorder struct {
-	snap snapshot
-}
+type recorderFunc func(method, query string, args ...any)
 
-func NewSQLRecorder(db dbtx, snap snapshot) dbtx {
-	return NewDB(db, &SQLRecorder{snap})
-}
-
-func (r *SQLRecorder) Record(method string, query string, args ...any) {
-	s, err := NewSQL(query, args...)
-	if err != nil {
-		panic(err)
-	}
-	r.snap.Snap(s)
+func (rf recorderFunc) Record(method, query string, args ...any) {
+	rf(method, query, args...)
 }
 
 type DB struct {
+	db  DBTX
 	rec recorder
-	db  dbtx
 }
 
-func NewDB(db dbtx, rec recorder) *DB {
+func NewDB(db DBTX, rec recorder) *DB {
 	return &DB{db: db, rec: rec}
-}
-
-func (d *DB) SetDB(db dbtx) {
-	d.db = db
 }
 
 func (d *DB) Exec(query string, args ...any) (sql.Result, error) {

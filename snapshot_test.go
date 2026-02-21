@@ -52,9 +52,9 @@ func TestSnapshot_yaml(t *testing.T) {
 		CreatedAt time.Time `yaml:"createdAt"`
 	}
 	s := snapshot.New(t,
-		snapshot.WithKind("yaml"),
-		snapshot.WithMask("password"),
-		snapshot.WithIgnore("createdAt"),
+		snapshot.Kind("yaml"),
+		snapshot.Mask("password"),
+		snapshot.Ignore("createdAt"),
 	)
 	s.Snap(&User{
 		Name:      "john",

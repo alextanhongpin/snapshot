@@ -29,6 +29,16 @@ func New(t *testing.T, opts ...Options) *S {
 	}
 }
 
+func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, error), opts ...Options) DBTX {
+	return s.r.DB(db, transform, func(err error) {
+		if err != nil {
+			t := s.t
+			t.Helper()
+			t.Fatal(err)
+		}
+	})
+}
+
 func (s *S) Snap(v any, opts ...Options) {
 	t := s.t
 	t.Helper()

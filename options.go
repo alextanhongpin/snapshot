@@ -29,8 +29,28 @@ var (
 	WithParser      = internal.WithParser
 	WithRegistry    = internal.WithRegistry
 	WithUpdate      = internal.WithUpdate
+
+	ArtifactDir = internal.WithArtifactDir
+	Color       = internal.WithColor
+	Comparer    = internal.WithComparer
+	Filters     = internal.WithFilters
+	Formatter   = internal.WithFormatter
+	Ignore      = internal.WithIgnore
+	Kind        = internal.WithKind
+	Mask        = internal.WithMask
+	MaskValue   = internal.WithMaskValue
+	Name        = internal.WithName
+	Output      = internal.WithOutput
+	OutputDir   = internal.WithOutputDir
+	OutputFile  = internal.WithOutputFile
+	Parser      = internal.WithParser
+	Registry    = internal.WithRegistry
+	Update      = internal.WithUpdate
+	//KindYAML = internal.WithKind("yaml")
 )
 
 type Options = internal.Options
 
 type DiffError = internal.DiffError
+
+type DBTX = internal.DBTX

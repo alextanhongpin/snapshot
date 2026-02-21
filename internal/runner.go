@@ -24,7 +24,6 @@ type Runner struct {
 	snapshot *txtar.Archive
 }
 
-// TODO: Remove the testing.T
 func NewRunner(opts ...Options) *Runner {
 	r := &Runner{
 		options: NewOptions().apply(opts...),
@@ -39,6 +38,104 @@ func (r *Runner) Err() error {
 		r.visitErr(r.kv, ComparerName, "ignore"),
 		r.visitErr(r.kv, MaskerName, "masked"),
 	)
+}
+
+func (r *Runner) Snap(v any, opts ...Options) error {
+	opt := r.options.with(opts...)
+	return r.snap(v, opt)
+}
+
+func (r *Runner) Save() error {
+	if err := r.Err(); err != nil {
+		return err
+	}
+	if dir := r.options.artifactDir; dir != "" {
+		file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
+		dest := filepath.Join(dir, file+".snap")
+		err := os.WriteFile(dest, txtar.Format(r.snapshot), 0644)
+		if err != nil {
+			return err
+		}
+	}
+
+	snap, recv := len(r.snapshot.Files), len(r.received.Files)
+	ok := r.options.update || snap < recv
+	if !ok {
+		return nil
+	}
+
+	for range recv - snap {
+		r.snapshot.Files = append(r.snapshot.Files, r.received.Files[snap])
+		snap++
+	}
+
+	r.options.update = false
+
+	return cmp.Or(
+		// Create directory.
+		os.MkdirAll(filepath.Dir(r.Path()), 0700),
+
+		// Write file.
+		os.WriteFile(r.Path(), txtar.Format(r.snapshot), 0644),
+	)
+}
+
+func (r *Runner) Path() string {
+	dir := r.options.outputDir
+	file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
+	return filepath.Join(dir, file+".snap")
+}
+
+func (runner *Runner) HTTP(next http.Handler, callback func(error), opts ...Options) http.Handler {
+	fn := func(rw http.ResponseWriter, r *http.Request) error {
+		rb, err := ReadRequestBody(r)
+		if err != nil {
+			return err
+		}
+
+		next.ServeHTTP(rw, r)
+		// Reset body.
+		r.Body = io.NopCloser(bytes.NewReader(rb))
+
+		rr, ok := rw.(*httptest.ResponseRecorder)
+		if !ok {
+			return errors.New("not *httptest.ResponseRecorder")
+		}
+		w := rr.Result()
+
+		_, err = ReadResponseBody(w)
+		if err != nil {
+			return err
+		}
+
+		opt := runner.options.with(opts...)
+		return cmp.Or(
+			runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
+			runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
+		)
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		callback(fn(w, r))
+	})
+}
+
+func (r *Runner) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {
+	return NewRoundTrip(r, rt, opts...)
+}
+
+func (r *Runner) DB(db DBTX, transformer func(method, query string, args ...any) (any, error), callback func(error), opts ...Options) DBTX {
+	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
+		v, err := transformer(method, query, args...)
+		if err != nil {
+			callback(err)
+			return
+		}
+		err = r.Snap(v, opts...)
+		if err != nil {
+			callback(err)
+		}
+	}))
 }
 
 func (r *Runner) removedErr() error {
@@ -62,11 +159,6 @@ func (r *Runner) visitErr(kv KV, key, msg string) error {
 	}
 	sort.Strings(res)
 	return fmt.Errorf("%w: %s %s", ErrNotFound, msg, strings.Join(res, ", "))
-}
-
-func (r *Runner) Snap(v any, opts ...Options) error {
-	opt := r.options.with(opts...)
-	return r.snap(v, opt)
 }
 
 func (r *Runner) snap(v any, opts *options) error {
@@ -130,47 +222,6 @@ func (r *Runner) snap(v any, opts *options) error {
 	)
 }
 
-func (r *Runner) Save() error {
-	if err := r.Err(); err != nil {
-		return err
-	}
-	if dir := r.options.artifactDir; dir != "" {
-		file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
-		dest := filepath.Join(dir, file+".snap")
-		err := os.WriteFile(dest, txtar.Format(r.snapshot), 0644)
-		if err != nil {
-			return err
-		}
-	}
-
-	snap, recv := len(r.snapshot.Files), len(r.received.Files)
-	ok := r.options.update || snap < recv
-	if !ok {
-		return nil
-	}
-
-	for range recv - snap {
-		r.snapshot.Files = append(r.snapshot.Files, r.received.Files[snap])
-		snap++
-	}
-
-	r.options.update = false
-
-	return cmp.Or(
-		// Create directory.
-		os.MkdirAll(filepath.Dir(r.Path()), 0700),
-
-		// Write file.
-		os.WriteFile(r.Path(), txtar.Format(r.snapshot), 0644),
-	)
-}
-
-func (r *Runner) Path() string {
-	dir := r.options.outputDir
-	file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
-	return filepath.Join(dir, file+".snap")
-}
-
 func newTxtar(comment []byte) *txtar.Archive {
 	a := new(txtar.Archive)
 	a.Comment = comment
@@ -198,85 +249,4 @@ func (r *Runner) init() {
 		notify(name, data)
 		r.options.kv.Remove(name, data)
 	}
-}
-
-func (runner *Runner) HTTP(next http.Handler, callback func(error), opts ...Options) http.Handler {
-	fn := func(rw http.ResponseWriter, r *http.Request) error {
-		rb, err := ReadRequestBody(r)
-		if err != nil {
-			return err
-		}
-
-		next.ServeHTTP(rw, r)
-		// Reset body.
-		r.Body = io.NopCloser(bytes.NewReader(rb))
-
-		rr, ok := rw.(*httptest.ResponseRecorder)
-		if !ok {
-			return errors.New("not *httptest.ResponseRecorder")
-		}
-		w := rr.Result()
-
-		_, err = ReadResponseBody(w)
-		if err != nil {
-			return err
-		}
-
-		opt := runner.options.with(opts...)
-		return cmp.Or(
-			runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
-			runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
-		)
-	}
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callback(fn(w, r))
-	})
-}
-
-func (runner *Runner) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {
-	return NewRoundTrip(runner, rt, opts...)
-}
-
-// RoundTripper is a struct that holds a testing object and a slice of options.
-type RoundTripper struct {
-	r    *Runner
-	rt   http.RoundTripper
-	opts []Options
-}
-
-// RoundTrip is a function that takes a testing object and a variadic list of options.
-// It returns a new RoundTripper instance with these values.
-func NewRoundTrip(r *Runner, rt http.RoundTripper, opts ...Options) *RoundTripper {
-	return &RoundTripper{
-		r:    r,
-		rt:   cmp.Or(rt, http.DefaultTransport),
-		opts: opts,
-	}
-}
-
-// RoundTrip is a method on the RoundTripper struct that takes an HTTP request.
-// It clones the request, sends the request to the default transport, dumps the response, and then returns the response and any error.
-func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
-	// Copy the body.
-	b, err := ReadRequestBody(r)
-	if err != nil {
-		return nil, err
-	}
-
-	// Send the request to the default transport.
-	w, err := rt.rt.RoundTrip(r)
-	r.Body = io.NopCloser(bytes.NewReader(b))
-
-	runner := rt.r
-	// Dump the response.
-	opt := runner.options.Clone().apply(rt.opts...)
-	if err := cmp.Or(
-		runner.snap(NewRequest(r), opt.apply(WithKind("request.http"))),
-		runner.snap(NewResponse(w), opt.apply(WithKind("response.http"))),
-	); err != nil {
-		return nil, err
-	}
-
-	return w, err
 }

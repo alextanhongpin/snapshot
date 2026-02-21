@@ -60,7 +60,7 @@ func (p *Parser) Parse(b []byte, kind string) (any, error) {
 type YamlParser struct{}
 
 func (p *YamlParser) Parse(b []byte, kind string) (a any, err error) {
-	if kind != "yaml" {
+	if kind != KindYAML {
 		return nil, errors.ErrUnsupported
 	}
 	err = yaml.Unmarshal(b, &a)
@@ -70,7 +70,7 @@ func (p *YamlParser) Parse(b []byte, kind string) (a any, err error) {
 type JsonParser struct{}
 
 func (p *JsonParser) Parse(b []byte, kind string) (a any, err error) {
-	if kind != "json" {
+	if kind != KindJSON {
 		return nil, errors.ErrUnsupported
 	}
 	err = json.Unmarshal(b, &a)
@@ -80,7 +80,7 @@ func (p *JsonParser) Parse(b []byte, kind string) (a any, err error) {
 type RequestParser struct{}
 
 func (p *RequestParser) Parse(b []byte, kind string) (a any, err error) {
-	if kind != "request.http" {
+	if kind != KindRequestHTTP {
 		return nil, errors.ErrUnsupported
 	}
 	b = bytes.TrimSpace(b)
@@ -98,7 +98,7 @@ func (p *RequestParser) Parse(b []byte, kind string) (a any, err error) {
 type ResponseParser struct{}
 
 func (p *ResponseParser) Parse(b []byte, kind string) (a any, err error) {
-	if kind != "response.http" {
+	if kind != KindResponseHTTP {
 		return nil, errors.ErrUnsupported
 	}
 	b = bytes.TrimSpace(b)

@@ -59,7 +59,7 @@ func (f *Formatter) Format(v any, kind string) ([]byte, error) {
 type YamlFormatter struct{}
 
 func (f *YamlFormatter) Format(v any, kind string) ([]byte, error) {
-	if kind != "yaml" {
+	if kind != KindYAML {
 		return nil, errors.ErrUnsupported
 	}
 	return yaml.Marshal(v)
@@ -68,7 +68,7 @@ func (f *YamlFormatter) Format(v any, kind string) ([]byte, error) {
 type JsonFormatter struct{}
 
 func (f *JsonFormatter) Format(v any, kind string) ([]byte, error) {
-	if kind != "json" {
+	if kind != KindJSON {
 		return nil, errors.ErrUnsupported
 	}
 	return json.MarshalIndent(v, "", "  ")
@@ -77,7 +77,7 @@ func (f *JsonFormatter) Format(v any, kind string) ([]byte, error) {
 type RequestFormatter struct{}
 
 func (f *RequestFormatter) Format(v any, kind string) ([]byte, error) {
-	if kind != "request.http" {
+	if kind != KindRequestHTTP {
 		return nil, errors.ErrUnsupported
 	}
 	r, ok := v.(*Request)
@@ -91,7 +91,7 @@ func (f *RequestFormatter) Format(v any, kind string) ([]byte, error) {
 type ResponseFormatter struct{}
 
 func (f *ResponseFormatter) Format(v any, kind string) ([]byte, error) {
-	if kind != "response.http" {
+	if kind != KindResponseHTTP {
 		return nil, errors.ErrUnsupported
 	}
 	r, ok := v.(*Response)

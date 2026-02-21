@@ -36,7 +36,7 @@ func NewOptions() *options {
 	kv := NewKV()
 	return &options{
 		color:     true,
-		kind:      "json",
+		kind:      KindJSON,
 		kv:        kv,
 		maskValue: MaskValue,
 		notify: func(name, value string) {

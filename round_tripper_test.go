@@ -21,6 +21,7 @@ func TestSnapshot_RoundTrip(t *testing.T) {
 
 	body := strings.NewReader(`{"message": "hello world"}`)
 	// Somehow using httptest.NewRequest doesn't work?
+	// Post "http://127.0.0.1:60625": http: Request.RequestURI can't be set in client requests
 	r, err := http.NewRequest("POST", ts.URL, body)
 	if err != nil {
 		t.Fatal(err)

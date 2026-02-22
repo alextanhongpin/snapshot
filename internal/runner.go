@@ -42,7 +42,14 @@ func (r *Runner) Err() error {
 
 func (r *Runner) Snap(v any, opts ...Options) error {
 	opt := r.options.with(opts...)
-	return r.snap(v, opt)
+	if err := r.snap(v, opt); err != nil {
+		return err
+	}
+
+	return cmp.Or(
+		r.visitErr(opt.kv, ComparerName, "ignore"),
+		r.visitErr(opt.kv, MaskerName, "masked"),
+	)
 }
 
 func (r *Runner) Save() error {
@@ -114,6 +121,8 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), opts ...Opti
 		return cmp.Or(
 			runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
 			runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
+			runner.visitErr(opt.kv, ComparerName, "ignore"),
+			runner.visitErr(opt.kv, MaskerName, "masked"),
 		)
 	}
 
@@ -214,14 +223,7 @@ func (r *Runner) snap(v any, opts *options) error {
 		return err
 	}
 
-	if err := comparer.Compare(want, got); err != nil {
-		return err
-	}
-
-	return cmp.Or(
-		r.visitErr(opts.kv, ComparerName, "ignore"),
-		r.visitErr(opts.kv, MaskerName, "masked"),
-	)
+	return comparer.Compare(want, got)
 }
 
 func newTxtar(comment []byte) *txtar.Archive {

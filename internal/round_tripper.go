@@ -38,11 +38,14 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	r.Body = io.NopCloser(bytes.NewReader(b))
 
 	runner := rt.r
+
 	// Dump the response.
-	opt := runner.options.Clone().apply(rt.opts...)
+	opt := runner.options.with(rt.opts...)
 	if err := cmp.Or(
-		runner.snap(NewRequest(r), opt.apply(WithKind("request.http"))),
-		runner.snap(NewResponse(w), opt.apply(WithKind("response.http"))),
+		runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
+		runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
+		runner.visitErr(opt.kv, ComparerName, "ignore"),
+		runner.visitErr(opt.kv, MaskerName, "masked"),
 	); err != nil {
 		return nil, err
 	}

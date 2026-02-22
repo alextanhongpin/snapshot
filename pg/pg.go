@@ -9,13 +9,21 @@ import (
 
 type SQL struct {
 	Args   any    `json:"args"`
-	Hash   string `json:"hash"`
 	Method string `json:"method"`
 	Query  string `json:"query"`
 }
 
 func (s *SQL) Equal(other *SQL) bool {
-	return s.Hash == other.Hash
+	l, err := pg_query.Fingerprint(s.Query)
+	if err != nil {
+		panic(err)
+	}
+	r, err := pg_query.Fingerprint(other.Query)
+	if err != nil {
+		panic(err)
+	}
+
+	return l == r
 }
 
 func Transform(method, query string, args ...any) (any, error) {
@@ -28,11 +36,6 @@ func NewSQL(method, query string, args ...any) (*SQL, error) {
 		return nil, err
 	}
 
-	h, err := pg_query.Fingerprint(query)
-	if err != nil {
-		return nil, err
-	}
-
 	m, err := mapArgs(args)
 	if err != nil {
 		return nil, err
@@ -40,7 +43,6 @@ func NewSQL(method, query string, args ...any) (*SQL, error) {
 
 	return &SQL{
 		Args:   m,
-		Hash:   h,
 		Method: method,
 		Query:  q,
 	}, nil

@@ -39,6 +39,11 @@ type requestJSON struct {
 func (req *Request) MarshalJSON() ([]byte, error) {
 	r := req.r
 
+	u, err := cloneURL(r.URL)
+	if err != nil {
+		panic(err)
+	}
+
 	var data requestJSON
 	if r.Body != nil {
 		b, err := io.ReadAll(r.Body)
@@ -55,7 +60,8 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 	data.Request.Method = r.Method
 	data.Request.Query = r.URL.Query()
 	data.Request.Trailer = r.Trailer
-	data.Request.URL = r.URL.String()
+	u.RawQuery = "" // Remove query string from url.
+	data.Request.URL = u.String()
 	return json.Marshal(data)
 }
 
@@ -201,4 +207,8 @@ func isDoubleQuoted(s string) bool {
 		return false
 	}
 	return strings.HasPrefix(s, `"`) && strings.HasSuffix(s, `"`)
+}
+
+func cloneURL(url *url.URL) (*url.URL, error) {
+	return url.Parse(url.String())
 }

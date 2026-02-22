@@ -172,7 +172,7 @@ func (r *Runner) snap(v any, opts *options) error {
 	kind := opts.kind
 	mask := opts.masker
 	name := cmp.Or(opts.name, getTypeName(v))
-	parse := opts.parser
+	parser := opts.parser
 
 	if err := mask.Transform(&v); err != nil {
 		return err
@@ -208,8 +208,8 @@ func (r *Runner) snap(v any, opts *options) error {
 		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
-	want, wantErr := parse.Parse(prev.Data, kind)
-	got, gotErr := parse.Parse(curr.Data, kind)
+	want, wantErr := parser.Parse(prev.Data, kind)
+	got, gotErr := parser.Parse(curr.Data, kind)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}

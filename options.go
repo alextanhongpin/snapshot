@@ -15,7 +15,7 @@ var (
 	ArtifactDir = internal.WithArtifactDir
 	Color       = internal.WithColor
 	Comparer    = internal.WithComparer
-	Filters     = internal.WithFilters
+	Filter      = internal.WithFilter
 	Formatter   = internal.WithFormatter
 	Ignore      = internal.WithIgnore
 	Kind        = internal.WithKind

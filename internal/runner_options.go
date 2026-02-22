@@ -163,7 +163,7 @@ func WithKind(kind string) Options {
 	}
 }
 
-func WithFilters(filters ...string) Options {
+func WithFilter(filters ...string) Options {
 	return func(o *options) {
 		if len(filters)%2 != 0 {
 			panic("invalid filters length")

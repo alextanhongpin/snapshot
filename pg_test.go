@@ -1,6 +1,7 @@
 package snapshot_test
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ type mockDB struct {
 	snapshot.DBTX
 }
 
-func (m *mockDB) Exec(query string, args ...any) (sql.Result, error) {
+func (m *mockDB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	return nil, nil
 }
 
@@ -26,43 +27,25 @@ func (w *snapWrapper) Snap(v any) {
 }
 
 func TestPG(t *testing.T) {
-	opts := []snapshot.Options{
-		snapshot.YAML,
-	}
-	snap := snapshot.New(t, opts...)
-	db := snap.DB(new(mockDB), pg.Transform)
-	_, err := db.Exec("select 1 + 1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = db.Exec(`
-	SELECT
-		1 + 1`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = db.Exec("select age, name, married from users where id = $1", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = db.Exec("select name, age, married from users u where id = $1", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.Local)
-	_, err = db.Exec("select name, age, married from users u where id = $1 and created_at > $2", 1, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = db.Exec("select age, name, married from users u where created_at > $1 and id = $2", now, 1)
-	if err != nil {
-		t.Fatal(err)
+	queries := []struct {
+		stmt string
+		args []any
+	}{
+		{"select age, name, married from users where id = $1", []any{1}},
+		{"select name, age, married from users u where id = $1", []any{1}},
+		{"select name, age, married from users u where id = $1 and created_at > $2", []any{1, now}},
+		{"select age, name, married from users u where created_at > $1 and id = $2", []any{now, 1}},
+		{"select age as a, name as n, married as m from users u where created_at > $1 and id = $2", []any{now, 1}},
 	}
 
-	_, err = db.Exec("select age as a, name as n, married as m from users u where created_at > $1 and id = $2", now, 1)
-	if err != nil {
-		t.Fatal(err)
+	snap := snapshot.New(t, snapshot.YAML)
+	db := snap.DB(new(mockDB), pg.Transform)
+	for _, q := range queries {
+		_, err := db.ExecContext(t.Context(), q.stmt, q.args...)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }

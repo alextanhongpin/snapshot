@@ -66,7 +66,7 @@ func TestSnapshot_yaml(t *testing.T) {
 }
 
 func TestSnapshot_WithFilter(t *testing.T) {
-	s := snapshot.New(t, snapshot.Filters(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
+	s := snapshot.New(t, snapshot.Filter(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
 	s.Snap("The password is 123456")
 }
 
@@ -199,7 +199,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 		snapshot.ArtifactDir(t.ArtifactDir()),
 	}
 	snap := snapshot.New(t, opts...)
-	hf := snap.HTTP(http.HandlerFunc(h))
+	hf := snap.HTTPFunc(h)
 	hf.ServeHTTP(wr, r)
 
 	w := wr.Result()

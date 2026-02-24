@@ -1,0 +1,23 @@
+Created 2026-02-24 22:35:20
+-- Request.request.http --
+POST /upload HTTP/1.1
+Content-Length: 265
+Content-Type: multipart/form-data; boundary=snapshot-static-boundary
+
+--snapshot-static-boundary
+Content-Disposition: form-data; name="file"; filename="users.csv"
+Content-Type: application/octet-stream
+
+UserID,FullName,Email
+1,Jack,jack@test.com
+2,Jill,jill@test.com
+
+--snapshot-static-boundary--
+
+--snapshot-static-boundary--
+-- Response.response.http --
+HTTP/1.1 200 OK
+Connection: close
+Content-Type: text/plain; charset=utf-8
+
+Successfully Uploaded File

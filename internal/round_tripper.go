@@ -28,7 +28,7 @@ func NewRoundTrip(r *Runner, rt http.RoundTripper, options ...Options) *RoundTri
 // It clones the request, sends the request to the default transport, dumps the response, and then returns the response and any error.
 func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	// Copy the body.
-	b, err := ReadRequestBody(r)
+	_, b, err := ReadRequestBody(r)
 	if err != nil {
 		return nil, err
 	}

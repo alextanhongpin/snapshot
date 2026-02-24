@@ -2,15 +2,21 @@ package internal
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
+	StaticBoundary = "snapshot-static-boundary"
+
 	_ json.Marshaler   = (*Request)(nil)
 	_ json.Unmarshaler = (*Request)(nil)
 	_ json.Marshaler   = (*Response)(nil)
@@ -38,8 +44,6 @@ type requestJSON struct {
 
 func (req *Request) MarshalJSON() ([]byte, error) {
 	r := req.r
-	r.ParseMultipartForm(100 << 20) // 100 MB
-	r.ParseForm()
 
 	u, err := cloneURL(r.URL)
 	if err != nil {
@@ -48,16 +52,34 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 
 	var data requestJSON
 	if r.Body != nil {
-		b, err := io.ReadAll(r.Body)
+		br, b, err := ReadRequestBody(r)
 		if err != nil {
 			return nil, err
 		}
-		_ = r.Body.Close()
-		if len(b) > 0 {
 
+		r.ParseMultipartForm(100 << 20) // 100 MB
+		br.Seek(0, io.SeekStart)
+
+		r.ParseForm()
+		br.Seek(0, io.SeekStart)
+
+		if len(b) > 0 {
 			if json.Valid(b) {
 				data.Request.Body = b
 			} else {
+				if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+					r.Header.Set("Content-Type", fmt.Sprintf("multipart/form-data; boundary=%s", StaticBoundary))
+
+					bb := new(bytes.Buffer)
+					err = convertMultipartFormToWriter(r.MultipartForm, bb)
+					if err != nil {
+						return nil, err
+					}
+					b = bb.Bytes()
+				}
+				if isBinaryData(b) {
+					b = []byte(hashFileContent(b))
+				}
 				// E.g. form, html, text...
 				data.Request.Body = json.RawMessage(strconv.Quote(string(b)))
 			}
@@ -138,6 +160,9 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 			if json.Valid(b) {
 				data.Response.Body = b
 			} else {
+				if isBinaryData(b) {
+					b = []byte(hashFileContent(b))
+				}
 				// E.g. text, html...
 				data.Response.Body = json.RawMessage(strconv.Quote(string(b)))
 			}
@@ -199,21 +224,22 @@ func ReadResponseBody(w *http.Response) ([]byte, error) {
 	return b, nil
 }
 
-func ReadRequestBody(r *http.Request) ([]byte, error) {
+func ReadRequestBody(r *http.Request) (*bytes.Reader, []byte, error) {
 	if r.Body == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	b, err := io.ReadAll(r.Body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	err = r.Body.Close()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	r.Body = io.NopCloser(bytes.NewReader(b))
+	br := bytes.NewReader(b)
+	r.Body = io.NopCloser(br)
 
-	return b, nil
+	return br, b, nil
 }
 
 func isDoubleQuoted(s string) bool {
@@ -226,4 +252,101 @@ func isDoubleQuoted(s string) bool {
 
 func cloneURL(url *url.URL) (*url.URL, error) {
 	return url.Parse(url.String())
+}
+
+// convertMultipartFormToWriter takes an existing multipart.Form and writes it to a new io.Writer.
+func convertMultipartFormToWriter(form *multipart.Form, outputWriter io.Writer) error {
+	if form == nil {
+		return nil
+	}
+	writer := multipart.NewWriter(outputWriter)
+	defer writer.Close() // Close the writer to finalize the data
+
+	if err := writer.SetBoundary(StaticBoundary); err != nil {
+		return fmt.Errorf("failed to set boundary multipart writer: %w", err)
+	}
+
+	// 1. Add form values
+	for key, values := range form.Value {
+		for _, value := range values {
+			if err := writer.WriteField(key, value); err != nil {
+				return fmt.Errorf("failed to write field %s: %w", key, err)
+			}
+		}
+	}
+
+	// 2. Add form files
+	for key, fileHeaders := range form.File {
+		for _, fileHeader := range fileHeaders {
+			// Open the uploaded file; it's an io.Reader
+			file, err := fileHeader.Open()
+			if err != nil {
+				return fmt.Errorf("failed to open file %s: %w", fileHeader.Filename, err)
+			}
+			defer file.Close()
+
+			b, err := io.ReadAll(file)
+			if err != nil {
+				return err
+			}
+
+			// Create a new part in the new multipart writer
+			part, err := writer.CreateFormFile(key, fileHeader.Filename)
+			if err != nil {
+				return fmt.Errorf("failed to create form file part for %s: %w", fileHeader.Filename, err)
+			}
+
+			if isBinaryData(b) {
+				b = []byte(hashFileContent(b))
+			}
+
+			// Copy the file content to the new writer part
+			if _, err := io.Copy(part, bytes.NewReader(b)); err != nil {
+				return fmt.Errorf("failed to copy file content for %s: %w", fileHeader.Filename, err)
+			}
+		}
+	}
+
+	// The writer must be closed to write the final boundary
+	if err := writer.Close(); err != nil {
+		return fmt.Errorf("failed to close multipart writer: %w", err)
+	}
+
+	return nil
+}
+
+func hashFileContent(data []byte) string {
+	hash := sha256.Sum256(data)
+	return fmt.Sprintf("sha256:%x", hash)
+}
+
+func isBinaryData(data []byte) bool {
+	return hasNullByte(data) || !isValidUTF8(data) || !isAsciiPrintable(data)
+}
+
+func hasNullByte(data []byte) bool {
+	// The simplest heuristic is to check for a null byte (\x00). The presence of
+	// a null byte often indicates binary data, as it is a control character
+	// rarely found in standard text files.
+
+	// bytes.IndexByte returns the index of the first instance of a byte, or -1 if not present.
+	return bytes.IndexByte(data, 0x00) != -1
+}
+
+func isValidUTF8(data []byte) bool {
+	// If you expect the data to be text, you can check if it is valid UTF-8. The unicode/utf8 package provides a function for this.
+	// Valid reports whether the provided byte slice is a valid UTF-8 encoding.
+	return utf8.Valid(data)
+}
+
+func isAsciiPrintable(data []byte) bool {
+	// For a more robust check that the data is purely standard printable text, you can iterate through the bytes and use unicode.IsPrint as suggested on Stack Overflow:
+	for _, b := range data {
+		// Check if the byte corresponds to a printable ASCII character (32 to 126)
+		// or common control characters (tab, newline, carriage return).
+		if b < 32 && b != '\t' && b != '\n' && b != '\r' {
+			return false // Found a non-printable control character
+		}
+	}
+	return true // All bytes are printable ASCII or common control chars
 }

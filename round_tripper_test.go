@@ -34,13 +34,15 @@ func (s *RoundTripperSuite) TestPostFormFile() {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	// 3. Create a new form file field (e.g., "image") with the original filename
-	part, err := writer.CreateFormFile("image", "image.gif")
-	s.NoError(err)
+	for range 3 {
+		// 3. Create a new form file field (e.g., "image") with the original filename
+		part, err := writer.CreateFormFile("images", "image.gif")
+		s.NoError(err)
 
-	// 4. Copy the file's content to the form field
-	_, err = io.Copy(part, bytes.NewReader(imgData))
-	s.NoError(err)
+		// 4. Copy the file's content to the form field
+		_, err = io.Copy(part, bytes.NewReader(imgData))
+		s.NoError(err)
+	}
 
 	_ = writer.WriteField("name", "value")
 	err = writer.Close()
@@ -50,7 +52,6 @@ func (s *RoundTripperSuite) TestPostFormFile() {
 	client.Transport = snapshot.RoundTrip(t,
 		client.Transport,
 		snapshot.Ignore("$.response.header.Date[]", "$.request.header.Content-Type[]"), // For multipart/form-data, the boundary is always uniquely generated...
-		snapshot.Output(t.Output()),
 	)
 
 	req, err := http.NewRequest(http.MethodPost, ts.URL, body)
@@ -129,7 +130,6 @@ func (s *RoundTripperSuite) TestRoundTrip() {
 		Transport: snapshot.RoundTrip(t,
 			http.DefaultTransport,
 			snapshot.Ignore("$.response.header.Date[]"),
-			snapshot.Output(t.Output()),
 		),
 	}
 

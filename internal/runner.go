@@ -97,14 +97,14 @@ func (r *Runner) Path() string {
 
 func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Options) http.Handler {
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
-		rb, err := ReadRequestBody(r)
+		br, _, err := ReadRequestBody(r)
 		if err != nil {
 			return err
 		}
 
 		next.ServeHTTP(rw, r)
 		// Reset body.
-		r.Body = io.NopCloser(bytes.NewReader(rb))
+		br.Seek(0, io.SeekStart)
 
 		rr, ok := rw.(*httptest.ResponseRecorder)
 		if !ok {
@@ -213,14 +213,14 @@ func (r *Runner) compare(prev, curr txtar.File, opts *options) error {
 	kind := opts.kind
 	parser := opts.parser
 
-	if prev.Name != curr.Name {
-		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
-	}
-
 	want, wantErr := parser.Parse(prev.Data, kind)
 	got, gotErr := parser.Parse(curr.Data, kind)
 	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
+	}
+
+	if prev.Name != curr.Name {
+		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
 	}
 
 	return comparer.Compare(want, got)

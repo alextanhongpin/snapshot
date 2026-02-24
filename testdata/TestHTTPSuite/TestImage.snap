@@ -1,0 +1,11 @@
+Created 2026-02-24 22:23:49
+-- Request.request.http --
+GET /image.gif HTTP/1.1
+Host: example.com
+Content-Length: 0
+-- Response.response.http --
+HTTP/1.1 200 OK
+Connection: close
+Content-Type: image/gif
+
+sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b

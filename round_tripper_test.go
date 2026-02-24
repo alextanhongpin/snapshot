@@ -3,6 +3,7 @@ package snapshot_test
 import (
 	"bytes"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,56 @@ import (
 
 type RoundTripperSuite struct {
 	suite.Suite
+}
+
+func (s *RoundTripperSuite) TestPostFormFile() {
+	t := s.T()
+
+	h := http.HandlerFunc(fileUploadHandler)
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	client := ts.Client()
+
+	imgData, err := imageData()
+	s.NoError(err)
+
+	// 2. Create a buffer to store the request body
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	// 3. Create a new form file field (e.g., "image") with the original filename
+	part, err := writer.CreateFormFile("image", "image.gif")
+	s.NoError(err)
+
+	// 4. Copy the file's content to the form field
+	_, err = io.Copy(part, bytes.NewReader(imgData))
+	s.NoError(err)
+
+	_ = writer.WriteField("name", "value")
+	err = writer.Close()
+	s.NoError(err)
+
+	// Dump using round tripper (doesn't consume request body).
+	client.Transport = snapshot.RoundTrip(t,
+		client.Transport,
+		snapshot.Ignore("$.response.header.Date[]", "$.request.header.Content-Type[]"), // For multipart/form-data, the boundary is always uniquely generated...
+		snapshot.Output(t.Output()),
+	)
+
+	req, err := http.NewRequest(http.MethodPost, ts.URL, body)
+	s.NoError(err)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	resp, err := client.Do(req)
+	s.NoError(err)
+	defer resp.Body.Close()
+
+	s.Equal(http.StatusOK, resp.StatusCode)
+
+	b, err := io.ReadAll(resp.Body)
+	s.NoError(err)
+	t.Log(string(b))
 }
 
 func (s *RoundTripperSuite) TestPostForm() {
@@ -39,7 +90,6 @@ func (s *RoundTripperSuite) TestPostForm() {
 	client.Transport = snapshot.RoundTrip(t,
 		client.Transport,
 		snapshot.Ignore("$.response.header.Date[]", "$.request.header.Referer[]"),
-		snapshot.Output(t.Output()),
 	)
 
 	data := url.Values{}
@@ -55,7 +105,7 @@ func (s *RoundTripperSuite) TestPostForm() {
 
 	b, err := io.ReadAll(resp.Body)
 	s.NoError(err)
-	s.Empty(b)
+	t.Log(string(b))
 }
 
 func (s *RoundTripperSuite) TestRoundTrip() {

@@ -38,6 +38,8 @@ type requestJSON struct {
 
 func (req *Request) MarshalJSON() ([]byte, error) {
 	r := req.r
+	r.ParseMultipartForm(100 << 20) // 100 MB
+	r.ParseForm()
 
 	u, err := cloneURL(r.URL)
 	if err != nil {

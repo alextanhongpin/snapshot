@@ -1,6 +1,7 @@
 package snapshot_test
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -102,4 +103,32 @@ func uploadHandler(w http.ResponseWriter, r *http.Request) {
 	// 3. Set the trailer value after the body is written
 	// Note: The actual calculation of a checksum would happen while writing the body
 	w.Header().Set("Content-MD5", "abcdef12345")
+}
+
+func fileUploadHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// 1. Parse the multipart form data, limiting memory usage (e.g., to 10MB)
+	// Larger files will be stored in temporary files on disk.
+	r.ParseMultipartForm(10 << 20) // 10 MB limit
+
+	// 2. Retrieve the file from the form data with the key "myFile"
+	file, handler, err := r.FormFile("image")
+	if err != nil {
+		http.Error(w, "Error retrieving the file", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	fmt.Fprintf(w, "File %s uploaded successfully! Size: %d bytes", handler.Filename, handler.Size)
+}
+
+func imageData() ([]byte, error) {
+	data := `data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==`
+	_, b64, _ := strings.Cut(data, "base64,")
+	b, err := base64.StdEncoding.DecodeString(b64)
+	return b, err
 }

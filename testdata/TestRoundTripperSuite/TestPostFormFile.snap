@@ -1,0 +1,13 @@
+Created 2026-02-24 19:25:05
+-- Request.request.http --
+POST / HTTP/1.1
+Host: 127.0.0.1:62048
+Content-Length: 0
+Content-Type: multipart/form-data; boundary=b73bd97cec3feeeb722da31559b95a2335a3cf483ba80d2266169d71dec8
+-- Response.response.http --
+HTTP/1.1 200 OK
+Content-Length: 52
+Content-Type: text/plain; charset=utf-8
+Date: Tue, 24 Feb 2026 11:25:05 GMT
+
+File image.gif uploaded successfully! Size: 43 bytes

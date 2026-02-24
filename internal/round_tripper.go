@@ -9,18 +9,18 @@ import (
 
 // RoundTripper is a struct that holds a testing object and a slice of options.
 type RoundTripper struct {
-	r    *Runner
-	rt   http.RoundTripper
-	opts []Options
+	r       *Runner
+	rt      http.RoundTripper
+	options []Options
 }
 
 // RoundTrip is a function that takes a testing object and a variadic list of options.
 // It returns a new RoundTripper instance with these values.
-func NewRoundTrip(r *Runner, rt http.RoundTripper, opts ...Options) *RoundTripper {
+func NewRoundTrip(r *Runner, rt http.RoundTripper, options ...Options) *RoundTripper {
 	return &RoundTripper{
-		r:    r,
-		rt:   cmp.Or(rt, http.DefaultTransport),
-		opts: opts,
+		r:       r,
+		rt:      cmp.Or(rt, http.DefaultTransport),
+		options: options,
 	}
 }
 
@@ -40,12 +40,12 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	runner := rt.r
 
 	// Dump the response.
-	opt := runner.options.with(rt.opts...)
+	opts := rt.r.options.with(rt.options...)
 	if err := cmp.Or(
-		runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
-		runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
-		runner.visitErr(opt.kv, ComparerName, "ignore"),
-		runner.visitErr(opt.kv, MaskerName, "masked"),
+		runner.snap(NewRequest(r), opts.with(WithKind("request.http"))),
+		runner.snap(NewResponse(w), opts.with(WithKind("response.http"))),
+		runner.visitErr(opts.kv, ComparerName, "ignore"),
+		runner.visitErr(opts.kv, MaskerName, "masked"),
 	); err != nil {
 		return nil, err
 	}

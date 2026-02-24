@@ -43,13 +43,13 @@ type DiffError = internal.DiffError
 type DBTX = internal.DBTX
 
 func RoundTrip(t *testing.T, rt http.RoundTripper, opts ...Options) http.RoundTripper {
-	return New(t).RoundTrip(rt, opts...)
+	return New(t, opts...).RoundTrip(rt)
 }
 
 func HTTP(t *testing.T, next http.Handler, opts ...Options) http.Handler {
-	return New(t).HTTP(next, opts...)
+	return New(t, opts...).HTTP(next)
 }
 
 func HTTPFunc(t *testing.T, next http.HandlerFunc, opts ...Options) http.Handler {
-	return New(t).HTTPFunc(next, opts...)
+	return New(t, opts...).HTTPFunc(next)
 }

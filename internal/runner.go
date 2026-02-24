@@ -40,15 +40,15 @@ func (r *Runner) Err() error {
 	)
 }
 
-func (r *Runner) Snap(v any, opts ...Options) error {
-	opt := r.options.with(opts...)
-	if err := r.snap(v, opt); err != nil {
+func (r *Runner) Snap(v any, options ...Options) error {
+	opts := r.options.with(options...)
+	if err := r.snap(v, opts); err != nil {
 		return err
 	}
 
 	return cmp.Or(
-		r.visitErr(opt.kv, ComparerName, "ignore"),
-		r.visitErr(opt.kv, MaskerName, "masked"),
+		r.visitErr(opts.kv, ComparerName, "ignore"),
+		r.visitErr(opts.kv, MaskerName, "masked"),
 	)
 }
 
@@ -95,7 +95,7 @@ func (r *Runner) Path() string {
 	return filepath.Join(dir, file+".snap")
 }
 
-func (runner *Runner) HTTP(next http.Handler, callback func(error), opts ...Options) http.Handler {
+func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Options) http.Handler {
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
 		rb, err := ReadRequestBody(r)
 		if err != nil {
@@ -117,12 +117,12 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), opts ...Opti
 			return err
 		}
 
-		opt := runner.options.with(opts...)
+		opts := runner.options.with(options...)
 		return cmp.Or(
-			runner.snap(NewRequest(r), opt.with(WithKind("request.http"))),
-			runner.snap(NewResponse(w), opt.with(WithKind("response.http"))),
-			runner.visitErr(opt.kv, ComparerName, "ignore"),
-			runner.visitErr(opt.kv, MaskerName, "masked"),
+			runner.snap(NewRequest(r), opts.with(WithKind("request.http"))),
+			runner.snap(NewResponse(w), opts.with(WithKind("response.http"))),
+			runner.visitErr(opts.kv, ComparerName, "ignore"),
+			runner.visitErr(opts.kv, MaskerName, "masked"),
 		)
 	}
 
@@ -172,29 +172,66 @@ func (r *Runner) visitErr(kv KV, key, msg string) error {
 	return fmt.Errorf("%w: %s %s", ErrNotFound, msg, strings.Join(res, ", "))
 }
 
-func (r *Runner) snap(v any, opts *options) error {
-	opts = opts.with(opts.registry.Get(v)...).build()
+func (r *Runner) Dump(v any, options ...Options) (txtar.File, error) {
+	opts := r.options.
+		with(options...).
+		with(r.options.registry.Get(v)...).
+		build()
 
-	comparer := opts.comparer
+	return r.dump(v, opts)
+}
+
+func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
 	filter := opts.filter
 	formatter := opts.formatter
 	kind := opts.kind
 	mask := opts.masker
 	name := cmp.Or(opts.name, getTypeName(v))
-	parser := opts.parser
 
 	if err := mask.Transform(&v); err != nil {
-		return err
+		return txtar.File{}, err
 	}
 
 	b, err := formatter.Format(v, kind)
 	if err != nil {
+		return txtar.File{}, err
+	}
+
+	return txtar.File{
+		Name: name + "." + kind,
+		Data: bytes.TrimSpace(filter.Filter(b)),
+	}, nil
+}
+
+func (r *Runner) Compare(prev, curr txtar.File, options ...Options) error {
+	opts := r.options.with(options...).build()
+	return r.compare(prev, curr, opts)
+}
+
+func (r *Runner) compare(prev, curr txtar.File, opts *options) error {
+	comparer := opts.comparer
+	kind := opts.kind
+	parser := opts.parser
+
+	if prev.Name != curr.Name {
+		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
+	}
+
+	want, wantErr := parser.Parse(prev.Data, kind)
+	got, gotErr := parser.Parse(curr.Data, kind)
+	if err := cmp.Or(wantErr, gotErr); err != nil {
 		return err
 	}
 
-	curr := txtar.File{
-		Name: name + "." + kind,
-		Data: bytes.TrimSpace(filter.Filter(b)),
+	return comparer.Compare(want, got)
+}
+
+func (r *Runner) snap(v any, opts *options) error {
+	opts = opts.with(r.options.registry.Get(v)...).build()
+
+	curr, err := r.dump(v, opts)
+	if err != nil {
+		return err
 	}
 
 	if opts.writer != nil {
@@ -213,17 +250,7 @@ func (r *Runner) snap(v any, opts *options) error {
 		prev = r.snapshot.Files[i]
 	}
 
-	if prev.Name != curr.Name {
-		return fmt.Errorf("%w: want %q, got %q", ErrOutOfOrder, prev.Name, curr.Name)
-	}
-
-	want, wantErr := parser.Parse(prev.Data, kind)
-	got, gotErr := parser.Parse(curr.Data, kind)
-	if err := cmp.Or(wantErr, gotErr); err != nil {
-		return err
-	}
-
-	return comparer.Compare(want, got)
+	return r.compare(prev, curr, opts)
 }
 
 func newTxtar(comment []byte) *txtar.Archive {

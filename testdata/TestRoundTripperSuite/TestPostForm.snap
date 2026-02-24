@@ -1,0 +1,21 @@
+Created 2026-02-24 15:30:32
+-- Request.request.http --
+POST / HTTP/1.1
+Host: 127.0.0.1:60190
+Content-Length: 44
+Content-Type: application/x-www-form-urlencoded
+
+first_name=John&last_name=Doe&studentid=E001
+-- Response.response.http --
+HTTP/1.1 303 See Other
+Content-Length: 0
+Date: Tue, 24 Feb 2026 07:30:32 GMT
+Location: /done
+-- Request.request.http --
+GET /done HTTP/0.0
+Host: 127.0.0.1:60190
+Referer: http://127.0.0.1:60190
+-- Response.response.http --
+HTTP/1.1 200 OK
+Date: Tue, 24 Feb 2026 07:30:32 GMT
+Content-Length: 0

@@ -1,9 +1,11 @@
 package internal
 
 import (
+	"flag"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -34,6 +36,13 @@ type options struct {
 
 func NewOptions() *options {
 	kv := NewKV()
+	var update bool
+	{
+		f := flag.Lookup("update")
+		if f != nil {
+			update, _ = strconv.ParseBool(f.Value.String())
+		}
+	}
 	return &options{
 		color:     true,
 		kind:      KindJSON,
@@ -44,6 +53,7 @@ func NewOptions() *options {
 		},
 		outputDir: "testdata",
 		registry:  NewRegistry(),
+		update:    update,
 	}
 }
 

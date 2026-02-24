@@ -30,7 +30,7 @@ type requestJSON struct {
 		URL     string          `json:"url"`
 		Method  string          `json:"method"`
 		Header  http.Header     `json:"header"`
-		Body    json.RawMessage `json:"body"`
+		Body    json.RawMessage `json:"body,omitempty"`
 		Query   url.Values      `json:"query"`
 		Trailer http.Header     `json:"trailer"`
 	} `json:"request"`
@@ -52,7 +52,13 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 		}
 		_ = r.Body.Close()
 		if len(b) > 0 {
-			data.Request.Body = b
+
+			if json.Valid(b) {
+				data.Request.Body = b
+			} else {
+				// E.g. form, html, text...
+				data.Request.Body = json.RawMessage(strconv.Quote(string(b)))
+			}
 		}
 	}
 
@@ -78,6 +84,14 @@ func (req *Request) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
+	if isDoubleQuoted(string(body)) {
+		s, err := strconv.Unquote(string(body))
+		if err != nil {
+			return err
+		}
+		body = json.RawMessage(s)
+	}
+
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.Header = data.Request.Header
 	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
@@ -98,7 +112,7 @@ func NewResponse(w *http.Response) *Response {
 
 type responseJSON struct {
 	Response struct {
-		Body       json.RawMessage `json:"body"`
+		Body       json.RawMessage `json:"body,omitempty"`
 		Header     http.Header     `json:"header"`
 		Status     string          `json:"status"`
 		StatusCode int             `json:"statusCode"`
@@ -119,7 +133,6 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 		_ = w.Body.Close()
 
 		if len(b) > 0 {
-
 			if json.Valid(b) {
 				data.Response.Body = b
 			} else {

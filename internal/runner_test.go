@@ -4,24 +4,23 @@ import (
 	"errors"
 	"testing"
 
-	"golang.org/x/tools/txtar"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRunner(t *testing.T) {
 	snap := NewRunner()
-	err := snap.Snap("123")
-	if err != nil {
-		t.Fatal(err)
-	}
+	prev, err := snap.Dump("123")
 
-	snap.snapshot = snap.received
-	snap.received = new(txtar.Archive)
-	err = snap.Snap("1234")
+	is := assert.New(t)
+	is.NoError(err)
+
+	curr, err := snap.Dump("1234")
+	is.NoError(err)
+
+	err = snap.Compare(prev, curr)
 
 	var diffError *DiffError
-	if !errors.As(err, &diffError) {
-		t.Fatalf("want %v, got %v", diffError, err)
-	}
+	is.ErrorAs(err, &diffError)
 	t.Log(diffError.Message)
 }
 

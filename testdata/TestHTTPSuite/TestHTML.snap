@@ -1,0 +1,10 @@
+Created 2026-02-24 14:24:58
+-- Request.request.http --
+GET / HTTP/1.1
+Host: example.com
+-- Response.response.http --
+HTTP/1.1 202 Accepted
+Connection: close
+Content-Type: text/html
+
+<div>hello world</div>

@@ -60,18 +60,13 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 		r.ParseMultipartForm(100 << 20) // 100 MB
 		br.Seek(0, io.SeekStart)
 
-		r.ParseForm()
-		br.Seek(0, io.SeekStart)
-
 		if len(b) > 0 {
 			if json.Valid(b) {
 				data.Request.Body = b
 			} else {
-				if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-					r.Header.Set("Content-Type", fmt.Sprintf("multipart/form-data; boundary=%s", StaticBoundary))
-
+				if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
 					bb := new(bytes.Buffer)
-					err = convertMultipartFormToWriter(r.MultipartForm, bb)
+					err = convertMultipartFormToWriter(r, bb)
 					if err != nil {
 						return nil, err
 					}
@@ -255,10 +250,9 @@ func cloneURL(url *url.URL) (*url.URL, error) {
 }
 
 // convertMultipartFormToWriter takes an existing multipart.Form and writes it to a new io.Writer.
-func convertMultipartFormToWriter(form *multipart.Form, outputWriter io.Writer) error {
-	if form == nil {
-		return nil
-	}
+func convertMultipartFormToWriter(r *http.Request, outputWriter io.Writer) error {
+	form := r.MultipartForm
+
 	writer := multipart.NewWriter(outputWriter)
 	defer writer.Close() // Close the writer to finalize the data
 
@@ -311,6 +305,7 @@ func convertMultipartFormToWriter(form *multipart.Form, outputWriter io.Writer) 
 	if err := writer.Close(); err != nil {
 		return fmt.Errorf("failed to close multipart writer: %w", err)
 	}
+	r.Header.Set("Content-Type", writer.FormDataContentType())
 
 	return nil
 }

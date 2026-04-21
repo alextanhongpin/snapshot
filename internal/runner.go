@@ -18,10 +18,11 @@ import (
 )
 
 type Runner struct {
-	kv       KV
-	options  *options
-	received *txtar.Archive
-	snapshot *txtar.Archive
+	archive *txtar.Archive
+	kv      KV
+	offset  int
+	options *options
+	start   int
 }
 
 func NewRunner(opts ...Options) *Runner {
@@ -83,7 +84,7 @@ func (r *Runner) Save() error {
 	if dir := r.options.artifactDir; dir != "" {
 		file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
 		dest := filepath.Join(dir, file+".snap")
-		err := os.WriteFile(dest, txtar.Format(r.snapshot), 0644)
+		err := os.WriteFile(dest, txtar.Format(r.archive), 0644)
 		if err != nil {
 			return err
 		}
@@ -91,15 +92,9 @@ func (r *Runner) Save() error {
 
 	// TODO: dry-run?
 
-	snap, recv := len(r.snapshot.Files), len(r.received.Files)
-	ok := r.options.update || snap < recv
+	ok := r.options.update || r.start < r.offset
 	if !ok {
 		return nil
-	}
-
-	for range recv - snap {
-		r.snapshot.Files = append(r.snapshot.Files, r.received.Files[snap])
-		snap++
 	}
 
 	r.options.update = false
@@ -109,7 +104,7 @@ func (r *Runner) Save() error {
 		os.MkdirAll(filepath.Dir(r.Path()), 0700),
 
 		// Write file.
-		os.WriteFile(r.Path(), txtar.Format(r.snapshot), 0644),
+		os.WriteFile(r.Path(), txtar.Format(r.archive), 0644),
 	)
 }
 
@@ -177,12 +172,10 @@ func (r *Runner) DB(db DBTX, transformer func(method, query string, args ...any)
 }
 
 func (r *Runner) removedErr() error {
-	snap := len(r.snapshot.Files)
-	recv := len(r.received.Files)
-	if snap > recv {
+	if r.start > r.offset {
 		archive := &txtar.Archive{
 			Comment: []byte("Additional snapshot found"),
-			Files:   r.snapshot.Files[recv:],
+			Files:   r.archive.Files[r.offset:],
 		}
 		b := txtar.Format(archive)
 		return errors.New(string(b))
@@ -230,8 +223,8 @@ func (r *Runner) init() {
 		a = newTxtar(comment)
 	}
 
-	r.snapshot = a
-	r.received = newTxtar(comment)
+	r.archive = a
+	r.start = len(a.Files)
 
 	r.kv = r.options.kv
 	r.options.kv = NewKV()
@@ -257,12 +250,12 @@ func (r *Runner) snap(v any, opts *options) error {
 	}
 
 	var prev txtar.File
-	i := len(r.received.Files)
-	r.received.Files = append(r.received.Files, curr)
-	if len(r.snapshot.Files) < len(r.received.Files) {
-		prev = curr
+	r.offset++
+	if r.offset < r.start {
+		prev = r.archive.Files[r.offset-1]
 	} else {
-		prev = r.snapshot.Files[i]
+		r.archive.Files = append(r.archive.Files, curr)
+		prev = curr
 	}
 
 	return r.compare(prev, curr, opts)

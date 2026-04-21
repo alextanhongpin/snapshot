@@ -23,12 +23,12 @@ func (sp *Paths) Push(ps ...Path) {
 	*sp = s
 }
 
-func (p Paths) Last() (Path, bool) {
+func (p Paths) Base() Path {
 	if len(p) == 0 {
-		return Path{}, false
+		return Path{}
 	}
 
-	return p[len(p)-1], true
+	return p[len(p)-1]
 }
 
 func (sp *Paths) Pop() (Path, bool) {

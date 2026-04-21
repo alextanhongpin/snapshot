@@ -64,8 +64,7 @@ func (c *Comparer) Compare(want, got any) error {
 func (c *Comparer) ignore(patterns []string) cmp.Option {
 	return cmp.FilterPath(func(p cmp.Path) bool {
 		paths := normalizePath(p)
-		path, _ := paths.Last()
-		field := path.String()
+		field := paths.Base().String()
 		fullPath := paths.String()
 
 		for _, p := range patterns {

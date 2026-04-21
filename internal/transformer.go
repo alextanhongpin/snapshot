@@ -64,8 +64,7 @@ func (m *Masker) Transform(v any) error {
 
 func (m *Masker) reviverFunc(paths Paths, value any) any {
 	path := paths.String()
-	last, _ := paths.Last()
-	field := last.String()
+	field := paths.Base().String()
 
 	// Handle lowercase issue with yaml...
 	for _, p := range m.patterns {

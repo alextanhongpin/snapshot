@@ -30,11 +30,11 @@ func TestRunner_LocalOptions(t *testing.T) {
 	}
 
 	snap := NewRunner(WithIgnore("foo"))
-	err := snap.Snap(data{Name: "Alice"})
+	err := snap.JSON(data{Name: "Alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = snap.Snap(data{Name: "Alice"}, WithIgnore("foo"))
+	err = snap.JSON(data{Name: "Alice"}, WithIgnore("foo"))
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("want %v, got %v", ErrNotFound, err)
 	}

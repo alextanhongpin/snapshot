@@ -10,21 +10,19 @@ import (
 )
 
 type options struct {
-	comparer  comparer
-	filter    filter
-	formatter formatter
-	kv        KV
-	masker    transformer
-	parser    parser
-	registry  *Registry
-	writer    io.Writer
+	comparer comparer
+	encoder  encoder
+	filter   filter
+	kv       KV
+	masker   transformer
+	registry *Registry
+	writer   io.Writer
 
 	// Options.
 	artifactDir    string
 	color          bool
 	filters        []string
 	ignorePatterns []string
-	kind           string
 	maskPatterns   []string
 	maskValue      string
 	name           string
@@ -45,8 +43,8 @@ func NewOptions() *options {
 	}
 	return &options{
 		color:     true,
-		kind:      KindJSON,
 		kv:        kv,
+		encoder:   new(JSONEncoder),
 		maskValue: MaskValue,
 		notify: func(name, value string) {
 			kv.Remove(name, value)
@@ -59,20 +57,18 @@ func NewOptions() *options {
 
 func (o *options) Clone() *options {
 	return &options{
-		comparer:  o.comparer,
-		filter:    o.filter,
-		formatter: o.formatter,
-		kv:        o.kv,
-		masker:    o.masker,
-		parser:    o.parser,
-		registry:  o.registry,
-		writer:    o.writer,
+		comparer: o.comparer,
+		encoder:  o.encoder,
+		filter:   o.filter,
+		kv:       o.kv,
+		masker:   o.masker,
+		registry: o.registry,
+		writer:   o.writer,
 
 		artifactDir:    o.artifactDir,
 		color:          o.color,
 		filters:        slices.Clone(o.filters),
 		ignorePatterns: slices.Clone(o.ignorePatterns),
-		kind:           o.kind,
 		maskPatterns:   slices.Clone(o.maskPatterns),
 		maskValue:      o.maskValue,
 		name:           o.name,
@@ -111,20 +107,8 @@ func (o *options) Comparer() comparer {
 		On(o.notify)
 }
 
-func (o *options) Formatter() formatter {
-	if o.formatter != nil {
-		return o.formatter
-	}
-
-	return NewFormatter()
-}
-
-func (o *options) Parser() parser {
-	if o.parser != nil {
-		return o.parser
-	}
-
-	return NewParser()
+func (o *options) Encoder() encoder {
+	return o.encoder
 }
 
 func (o *options) Transformer() transformer {
@@ -142,9 +126,7 @@ func (o *options) build() *options {
 	opt := o.Clone()
 	opt.comparer = opt.Comparer()
 	opt.filter = opt.Filter()
-	opt.formatter = opt.Formatter()
 	opt.masker = opt.Transformer()
-	opt.parser = opt.Parser()
 	return opt
 }
 
@@ -167,12 +149,6 @@ func WithUpdate(update bool) Options {
 	}
 }
 
-func WithKind(kind string) Options {
-	return func(o *options) {
-		o.kind = kind
-	}
-}
-
 func WithFilter(filters ...string) Options {
 	return func(o *options) {
 		if len(filters)%2 != 0 {
@@ -183,21 +159,15 @@ func WithFilter(filters ...string) Options {
 	}
 }
 
-func WithFormatter(f formatter) Options {
-	return func(o *options) {
-		o.formatter = f
-	}
-}
-
 func WithComparer(c comparer) Options {
 	return func(o *options) {
 		o.comparer = c
 	}
 }
 
-func WithParser(p parser) Options {
+func WithEncoder(enc encoder) Options {
 	return func(o *options) {
-		o.parser = p
+		o.encoder = enc
 	}
 }
 

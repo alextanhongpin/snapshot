@@ -3,7 +3,6 @@ package snapshot_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"flag"
 	"io"
 	"math/rand"
@@ -39,7 +38,7 @@ func TestSnapshot_types(t *testing.T) {
 
 	s := snapshot.New(t)
 	for _, v := range values {
-		s.Snap(v)
+		s.JSON(v)
 	}
 }
 
@@ -52,11 +51,10 @@ func TestSnapshot_yaml(t *testing.T) {
 		CreatedAt time.Time `yaml:"createdAt"`
 	}
 	s := snapshot.New(t,
-		snapshot.Kind("yaml"),
 		snapshot.Mask("password"),
 		snapshot.Ignore("createdAt"),
 	)
-	s.Snap(&User{
+	s.YAML(&User{
 		Name:      "john",
 		Age:       30,
 		Married:   true,
@@ -67,7 +65,7 @@ func TestSnapshot_yaml(t *testing.T) {
 
 func TestSnapshot_WithFilter(t *testing.T) {
 	s := snapshot.New(t, snapshot.Filter(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
-	s.Snap("The password is 123456")
+	s.JSON("The password is 123456")
 }
 
 func TestSnapshot_WithMaskFields(t *testing.T) {
@@ -76,7 +74,7 @@ func TestSnapshot_WithMaskFields(t *testing.T) {
 		Friends  []*User `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Mask("password"))
-	s.Snap(&User{
+	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
 	})
@@ -88,7 +86,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Friends  []*User `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
-	s.Snap(&User{
+	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
 	})
@@ -100,7 +98,7 @@ func TestSnapshot_WithIgnoreFields(t *testing.T) {
 		Friends []*User `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Ignore("id"))
-	s.Snap(&User{
+	s.JSON(&User{
 		ID:      rand.Intn(1000),
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
@@ -112,7 +110,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		Friends []*User `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Ignore("$.friends[].id"))
-	s.Snap(&User{
+	s.JSON(&User{
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
 }
@@ -152,7 +150,7 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	t.Log("Response:", string(b))
 	t.Log(w.Status)
 
-	snap.Snap(w.Status)
+	snap.JSON(w.Status)
 }
 
 func TestSnapshot_HTTP(t *testing.T) {
@@ -210,7 +208,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 	t.Log("Response:", string(b))
 	t.Log(w.Status)
 
-	snap.Snap(w.Status)
+	snap.JSON(w.Status)
 }
 
 func TestSnapshot_WithRegistry(t *testing.T) {
@@ -234,38 +232,30 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 		snapshot.Registry(reg),
 		snapshot.Output(t.Output()),
 	)
-	snap.Snap(foo)
-	snap.Snap(bar)
-	snap.Snap(foop)
+	snap.JSON(foo)
+	snap.JSON(bar)
+	snap.JSON(foop)
 }
 
 type custom struct{}
 
-func (c *custom) kind() string {
+func (c *custom) Kind() string {
 	return "custom"
 }
 
-func (c *custom) Parse(b []byte, kind string) (any, error) {
-	if kind != c.kind() {
-		return nil, errors.ErrUnsupported
-	}
-	return string(bytes.TrimSpace(b)), nil
+func (c *custom) Decode(b []byte, v any) error {
+	return json.Unmarshal(b, v)
 }
 
-func (c *custom) Format(v any, kind string) ([]byte, error) {
-	if kind != c.kind() {
-		return nil, errors.ErrUnsupported
-	}
-	return []byte("custom"), nil
+func (c *custom) Encode(v any) ([]byte, error) {
+	return json.Marshal("custom")
 }
 
 func TestSnapshot_WithCustom(t *testing.T) {
 	snap := snapshot.New(t,
-		snapshot.Formatter(&custom{}),
-		snapshot.Kind("custom"),
-		snapshot.Parser(&custom{}),
+		snapshot.Encoder(&custom{}),
 	)
-	snap.Snap("foo")
-	snap.Snap(1)
-	snap.Snap(false)
+	snap.JSON("foo")
+	snap.JSON(1)
+	snap.JSON(false)
 }

@@ -1,0 +1,135 @@
+package internal
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httputil"
+
+	"go.yaml.in/yaml/v4"
+)
+
+type encoder interface {
+	Kind() string
+	Encode(any) ([]byte, error)
+	Decode([]byte, any) error
+}
+
+var (
+	_ encoder = (*JSONEncoder)(nil)
+	_ encoder = (*RequestEncoder)(nil)
+	_ encoder = (*ResponseEncoder)(nil)
+	_ encoder = (*YAMLEncoder)(nil)
+)
+
+type JSONEncoder struct {
+}
+
+func (e *JSONEncoder) Encode(v any) ([]byte, error) {
+	return json.MarshalIndent(v, "", "  ")
+}
+
+func (e *JSONEncoder) Decode(b []byte, v any) error {
+	return json.Unmarshal(b, v)
+}
+
+func (e *JSONEncoder) Kind() string {
+	return "json"
+}
+
+type YAMLEncoder struct {
+}
+
+func (e *YAMLEncoder) Encode(v any) ([]byte, error) {
+	return yaml.Marshal(v)
+}
+
+func (e *YAMLEncoder) Decode(b []byte, v any) error {
+	return yaml.Unmarshal(b, v)
+}
+
+func (e *YAMLEncoder) Kind() string {
+	return "yaml"
+}
+
+type RequestEncoder struct {
+}
+
+func (e *RequestEncoder) Encode(v any) ([]byte, error) {
+	r, ok := v.(*Request)
+	if !ok {
+		return nil, fmt.Errorf("RequestFormatter.FormatError: invalid type %T", v)
+	}
+
+	return httputil.DumpRequest(r.r, true)
+}
+func (e *RequestEncoder) Kind() string {
+	return "request.http"
+}
+
+func (e *RequestEncoder) Decode(b []byte, v any) error {
+	b = bytes.TrimSpace(b)
+	b = append(b, '\n', '\n')
+	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
+	if err != nil {
+		return err
+	}
+	// Exclude content-length since the value could be dynamic.
+	r.Header.Del("Content-Length")
+	b, err = json.Marshal(NewRequest(r))
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+type ResponseEncoder struct {
+}
+
+func (e *ResponseEncoder) Encode(v any) ([]byte, error) {
+	r, ok := v.(*Response)
+	if !ok {
+		return nil, fmt.Errorf("ResponseFormatter.FormatError: invalid type %T", v)
+	}
+
+	b, err := httputil.DumpResponse(r.w, true)
+	if err != nil {
+		return nil, fmt.Errorf("ResponseFormatter.FormatError/httputil.DumpResponse: %w", err)
+	}
+	return b, nil
+}
+
+func (e *ResponseEncoder) Decode(b []byte, v any) error {
+	b = bytes.TrimSpace(b)
+	b = append(b, '\n', '\n')
+	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
+	if err != nil {
+		return err
+	}
+	b, err = json.Marshal(NewResponse(r))
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(b, v)
+}
+
+func (e *ResponseEncoder) Kind() string {
+	return "response.http"
+}
+
+func indentJSON(b []byte) ([]byte, error) {
+	if !json.Valid(b) {
+		return b, nil
+	}
+
+	var bb bytes.Buffer
+	err := json.Indent(&bb, b, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+
+	return bb.Bytes(), nil
+}

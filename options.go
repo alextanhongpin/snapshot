@@ -8,32 +8,25 @@ import (
 )
 
 var (
-	NewComparer  = internal.NewComparer
-	NewFilter    = internal.NewFilter
-	NewFormatter = internal.NewFormatter
-	NewMasker    = internal.NewMasker
-	NewParser    = internal.NewParser
-	NewRegistry  = internal.NewRegistry
+	NewComparer = internal.NewComparer
+	NewFilter   = internal.NewFilter
+	NewMasker   = internal.NewMasker
+	NewRegistry = internal.NewRegistry
 
 	ArtifactDir = internal.WithArtifactDir
 	Color       = internal.WithColor
 	Comparer    = internal.WithComparer
+	Encoder     = internal.WithEncoder
 	Filter      = internal.WithFilter
-	Formatter   = internal.WithFormatter
 	Ignore      = internal.WithIgnore
-	Kind        = internal.WithKind
 	Mask        = internal.WithMask
 	MaskValue   = internal.WithMaskValue
 	Name        = internal.WithName
 	Output      = internal.WithOutput
 	OutputDir   = internal.WithOutputDir
 	OutputFile  = internal.WithOutputFile
-	Parser      = internal.WithParser
 	Registry    = internal.WithRegistry
 	Update      = internal.WithUpdate
-
-	YAML = internal.WithKind(internal.KindYAML)
-	JSON = internal.WithKind(internal.KindJSON)
 )
 
 type Options = internal.Options

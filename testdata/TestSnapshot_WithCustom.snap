@@ -1,7 +1,7 @@
-Created 2026-02-20 15:24:26
--- string.custom --
-custom
--- int.custom --
-custom
--- bool.custom --
-custom
+Created 2026-04-22 00:31:21
+-- string.json --
+"foo"
+-- int.json --
+1
+-- bool.json --
+false

@@ -40,11 +40,20 @@ func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, 
 	})
 }
 
-func (s *S) Snap(v any, opts ...Options) {
+func (s *S) JSON(v any, opts ...Options) {
 	t := s.t
 	t.Helper()
 
-	if err := s.r.Snap(v, opts...); err != nil {
+	if err := s.r.JSON(v, opts...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (s *S) YAML(v any, opts ...Options) {
+	t := s.t
+	t.Helper()
+
+	if err := s.r.YAML(v, opts...); err != nil {
 		t.Fatal(err)
 	}
 }

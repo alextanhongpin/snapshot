@@ -42,8 +42,8 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	// Dump the response.
 	opts := rt.r.options.with(rt.options...)
 	if err := cmp.Or(
-		runner.snap(NewRequest(r), opts.with(WithKind("request.http"))),
-		runner.snap(NewResponse(w), opts.with(WithKind("response.http"))),
+		runner.snap(NewRequest(r), opts.with(WithEncoder(new(RequestEncoder)))),
+		runner.snap(NewResponse(w), opts.with(WithEncoder(new(ResponseEncoder)))),
 		runner.visitErr(opts.kv, ComparerName, "ignore"),
 		runner.visitErr(opts.kv, MaskerName, "masked"),
 	); err != nil {

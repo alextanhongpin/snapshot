@@ -1,0 +1,15 @@
+Created 2026-04-22 01:17:08
+-- int.txt --
+1
+-- float64.txt --
+2.3
+-- bool.txt --
+true
+-- bool.txt --
+false
+-- string.txt --
+hello world
+-- []int.txt --
+[1 2 3]
+-- map[string]interface {}.txt --
+map[foo:bar]

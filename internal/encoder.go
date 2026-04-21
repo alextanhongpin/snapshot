@@ -24,6 +24,21 @@ var (
 	_ encoder = (*YAMLEncoder)(nil)
 )
 
+type TextEncoder struct {
+}
+
+func (e *TextEncoder) Encode(v any) ([]byte, error) {
+	return fmt.Append(nil, v), nil
+}
+
+func (e *TextEncoder) Decode(b []byte) (any, error) {
+	return string(bytes.TrimSpace(b)), nil
+}
+
+func (e *TextEncoder) Kind() string {
+	return "txt"
+}
+
 type JSONEncoder struct {
 }
 

@@ -40,6 +40,15 @@ func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, 
 	})
 }
 
+func (s *S) Text(v any, opts ...Options) {
+	t := s.t
+	t.Helper()
+
+	if err := s.r.Text(v, opts...); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (s *S) JSON(v any, opts ...Options) {
 	t := s.t
 	t.Helper()

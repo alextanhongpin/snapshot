@@ -40,6 +40,18 @@ func (r *Runner) Err() error {
 	)
 }
 
+func (r *Runner) Text(v any, options ...Options) error {
+	opts := r.options.with(options...)
+	if err := r.snap(v, opts.with(WithEncoder(new(TextEncoder)))); err != nil {
+		return err
+	}
+
+	return cmp.Or(
+		r.visitErr(opts.kv, ComparerName, "ignore"),
+		r.visitErr(opts.kv, MaskerName, "masked"),
+	)
+}
+
 func (r *Runner) JSON(v any, options ...Options) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(JSONEncoder)))); err != nil {

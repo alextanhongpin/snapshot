@@ -42,6 +42,23 @@ func TestSnapshot_types(t *testing.T) {
 	}
 }
 
+func TestSnapshot_text(t *testing.T) {
+	values := []any{
+		1,
+		2.3,
+		true,
+		false,
+		"hello world",
+		[]int{1, 2, 3},
+		map[string]any{"foo": "bar"},
+	}
+
+	s := snapshot.New(t)
+	for _, v := range values {
+		s.Text(v)
+	}
+}
+
 func TestSnapshot_yaml(t *testing.T) {
 	type User struct {
 		Name      string    `yaml:"name"`

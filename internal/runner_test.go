@@ -7,6 +7,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestEncoder_Text(t *testing.T) {
+	snap := NewRunner()
+	err := snap.Text("123")
+	assert.NoError(t, err)
+}
+
 func TestRunner(t *testing.T) {
 	snap := NewRunner()
 	prev, err := snap.Dump("123")

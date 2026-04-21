@@ -14,7 +14,7 @@ import (
 type encoder interface {
 	Kind() string
 	Encode(any) ([]byte, error)
-	Decode([]byte, any) error
+	Decode([]byte) (any, error)
 }
 
 var (
@@ -31,8 +31,10 @@ func (e *JSONEncoder) Encode(v any) ([]byte, error) {
 	return json.MarshalIndent(v, "", "  ")
 }
 
-func (e *JSONEncoder) Decode(b []byte, v any) error {
-	return json.Unmarshal(b, v)
+func (e *JSONEncoder) Decode(b []byte) (any, error) {
+	var a any
+	err := json.Unmarshal(b, &a)
+	return a, err
 }
 
 func (e *JSONEncoder) Kind() string {
@@ -46,8 +48,10 @@ func (e *YAMLEncoder) Encode(v any) ([]byte, error) {
 	return yaml.Marshal(v)
 }
 
-func (e *YAMLEncoder) Decode(b []byte, v any) error {
-	return yaml.Unmarshal(b, v)
+func (e *YAMLEncoder) Decode(b []byte) (any, error) {
+	var a any
+	err := yaml.Unmarshal(b, &a)
+	return a, err
 }
 
 func (e *YAMLEncoder) Kind() string {
@@ -69,20 +73,16 @@ func (e *RequestEncoder) Kind() string {
 	return "http"
 }
 
-func (e *RequestEncoder) Decode(b []byte, v any) error {
+func (e *RequestEncoder) Decode(b []byte) (any, error) {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Exclude content-length since the value could be dynamic.
 	r.Header.Del("Content-Length")
-	b, err = json.Marshal(NewRequest(r))
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(b, v)
+	return asAny(NewRequest(r))
 }
 
 type ResponseEncoder struct {
@@ -101,19 +101,14 @@ func (e *ResponseEncoder) Encode(v any) ([]byte, error) {
 	return b, nil
 }
 
-func (e *ResponseEncoder) Decode(b []byte, v any) error {
+func (e *ResponseEncoder) Decode(b []byte) (any, error) {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	b, err = json.Marshal(NewResponse(r))
-	if err != nil {
-		return err
-	}
-
-	return json.Unmarshal(b, v)
+	return asAny(NewResponse(r))
 }
 
 func (e *ResponseEncoder) Kind() string {

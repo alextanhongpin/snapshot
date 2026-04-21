@@ -279,11 +279,9 @@ func (r *Runner) compare(prev, curr txtar.File, opts *options) error {
 	comparer := opts.comparer
 	encoder := opts.encoder
 
-	var want, got any
-	err := cmp.Or(
-		encoder.Decode(prev.Data, &want),
-		encoder.Decode(curr.Data, &got),
-	)
+	want, wantErr := encoder.Decode(prev.Data)
+	got, gotErr := encoder.Decode(curr.Data)
+	err := cmp.Or(wantErr, gotErr)
 	if err != nil {
 		return err
 	}

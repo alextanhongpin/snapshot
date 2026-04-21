@@ -243,12 +243,12 @@ func (c *custom) Kind() string {
 	return "custom"
 }
 
-func (c *custom) Decode(b []byte, v any) error {
-	return json.Unmarshal(b, v)
+func (c *custom) Decode(b []byte) (any, error) {
+	return string(bytes.TrimSpace(b)), nil
 }
 
 func (c *custom) Encode(v any) ([]byte, error) {
-	return json.Marshal("custom")
+	return []byte("custom"), nil
 }
 
 func TestSnapshot_WithCustom(t *testing.T) {

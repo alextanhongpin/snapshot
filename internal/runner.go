@@ -119,7 +119,7 @@ func (r *Runner) Path() string {
 	return filepath.Join(dir, file+".snap")
 }
 
-func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Options) http.Handler {
+func (runner *Runner) HTTP(next http.Handler, options ...Options) (http.Handler, func() error) {
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
 		br, _, err := ReadRequestBody(r)
 		if err != nil {
@@ -128,7 +128,7 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...O
 
 		next.ServeHTTP(rw, r)
 		// Reset body.
-		br.Seek(0, io.SeekStart)
+		_, _ = br.Seek(0, io.SeekStart)
 
 		rr, ok := rw.(*httptest.ResponseRecorder)
 		if !ok {
@@ -150,9 +150,12 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...O
 		)
 	}
 
+	var err error
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callback(fn(w, r))
-	})
+			err = fn(w, r)
+		}), func() error {
+			return err
+		}
 }
 
 func (r *Runner) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {

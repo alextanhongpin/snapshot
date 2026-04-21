@@ -75,11 +75,13 @@ func (s *S) HTTP(next http.Handler, opts ...Options) http.Handler {
 	t := s.t
 	t.Helper()
 
-	return s.r.HTTP(next, func(err error) {
-		if err != nil {
+	h, done := s.r.HTTP(next, opts...)
+	defer func() {
+		if err := done(); err != nil {
 			t.Fatal(err)
 		}
-	}, opts...)
+	}()
+	return h
 }
 
 func (s *S) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {

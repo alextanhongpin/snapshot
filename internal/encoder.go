@@ -66,7 +66,7 @@ func (e *RequestEncoder) Encode(v any) ([]byte, error) {
 	return httputil.DumpRequest(r.r, true)
 }
 func (e *RequestEncoder) Kind() string {
-	return "request.http"
+	return "http"
 }
 
 func (e *RequestEncoder) Decode(b []byte, v any) error {
@@ -117,7 +117,7 @@ func (e *ResponseEncoder) Decode(b []byte, v any) error {
 }
 
 func (e *ResponseEncoder) Kind() string {
-	return "response.http"
+	return "http"
 }
 
 func indentJSON(b []byte) ([]byte, error) {

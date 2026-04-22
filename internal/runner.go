@@ -20,12 +20,12 @@ import (
 type Runner struct {
 	archive *txtar.Archive
 	offset  int
-	options *options
+	options *Options
 	set     *Set[string]
 	start   int
 }
 
-func NewRunner(opts ...Options) *Runner {
+func NewRunner(opts ...Option) *Runner {
 	r := &Runner{
 		options: NewOptions().apply(opts...),
 	}
@@ -40,7 +40,7 @@ func (r *Runner) Err() error {
 	)
 }
 
-func (r *Runner) Text(v any, options ...Options) error {
+func (r *Runner) Text(v any, options ...Option) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(TextEncoder)))); err != nil {
 		return err
@@ -49,7 +49,7 @@ func (r *Runner) Text(v any, options ...Options) error {
 	return r.visitErr(opts.set)
 }
 
-func (r *Runner) Snap(v any, options ...Options) error {
+func (r *Runner) Snap(v any, options ...Option) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts); err != nil {
 		return err
@@ -58,7 +58,7 @@ func (r *Runner) Snap(v any, options ...Options) error {
 	return r.visitErr(opts.set)
 }
 
-func (r *Runner) JSON(v any, options ...Options) error {
+func (r *Runner) JSON(v any, options ...Option) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(JSONEncoder)))); err != nil {
 		return err
@@ -67,7 +67,7 @@ func (r *Runner) JSON(v any, options ...Options) error {
 	return r.visitErr(opts.set)
 }
 
-func (r *Runner) YAML(v any, options ...Options) error {
+func (r *Runner) YAML(v any, options ...Option) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(YAMLEncoder)))); err != nil {
 		return err
@@ -120,7 +120,7 @@ func (r *Runner) Path() string {
 	return filepath.Join(dir, file+".snap")
 }
 
-func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Options) http.Handler {
+func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Option) http.Handler {
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
 		br, _, err := ReadRequestBody(r)
 		if err != nil {
@@ -159,11 +159,11 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...O
 	})
 }
 
-func (r *Runner) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {
+func (r *Runner) RoundTrip(rt http.RoundTripper, opts ...Option) http.RoundTripper {
 	return NewRoundTrip(r, rt, opts...)
 }
 
-func (r *Runner) DB(db DBTX, callback func(error), transformer func(method, query string, args ...any) (any, error), opts ...Options) DBTX {
+func (r *Runner) DB(db DBTX, callback func(error), transformer func(method, query string, args ...any) (any, error), opts ...Option) DBTX {
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
 		v, err := transformer(method, query, args...)
 		if err != nil {
@@ -191,7 +191,7 @@ func (r *Runner) visitErr(set *Set[string]) error {
 	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
 }
 
-func (r *Runner) Dump(v any, options ...Options) (txtar.File, error) {
+func (r *Runner) Dump(v any, options ...Option) (txtar.File, error) {
 	opts := r.options.
 		with(options...).
 		with(r.options.registry.Get(v)...)
@@ -199,7 +199,7 @@ func (r *Runner) Dump(v any, options ...Options) (txtar.File, error) {
 	return r.dump(v, opts)
 }
 
-func (r *Runner) Compare(prev, curr txtar.File, options ...Options) error {
+func (r *Runner) Compare(prev, curr txtar.File, options ...Option) error {
 	opts := r.options.with(options...)
 	return r.compare(prev, curr, opts)
 }
@@ -255,15 +255,15 @@ func (r *Runner) init() {
 	}
 }
 
-func (r *Runner) snap(v any, opts *options) error {
-	opts = opts.with(r.options.registry.Get(v)...)
+func (r *Runner) snap(v any, options *Options) error {
+	opts := options.with(r.options.registry.Get(v)...)
 	curr, err := r.dump(v, opts)
 	if err != nil {
 		return err
 	}
 
-	if opts.writer != nil {
-		_, err := opts.writer.Write(append(curr.Data, '\n'))
+	if w := opts.Writer(); w != nil {
+		_, err := w.Write(append(curr.Data, '\n'))
 		if err != nil {
 			return err
 		}
@@ -283,12 +283,12 @@ func (r *Runner) snap(v any, opts *options) error {
 	return r.compare(prev, curr, opts)
 }
 
-func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
-	encoder := opts.encoder
+func (r *Runner) dump(v any, opts validOptions) (txtar.File, error) {
+	encoder := opts.Encoder()
 	filter := opts.Filter()
 	kind := encoder.Kind()
 	mask := opts.Masker()
-	name := cmp.Or(opts.name, getTypeName(v))
+	name := cmp.Or(opts.Name(), getTypeName(v))
 
 	if err := mask.Transform(&v); err != nil {
 		return txtar.File{}, err
@@ -305,9 +305,9 @@ func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
 	}, nil
 }
 
-func (r *Runner) compare(prev, curr txtar.File, opts *options) error {
+func (r *Runner) compare(prev, curr txtar.File, opts validOptions) error {
 	comparer := opts.Comparer()
-	encoder := opts.encoder
+	encoder := opts.Encoder()
 
 	want, wantErr := encoder.Decode(prev.Data)
 	got, gotErr := encoder.Decode(curr.Data)

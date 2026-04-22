@@ -3,26 +3,26 @@ package internal
 import "reflect"
 
 type Registry struct {
-	options map[reflect.Type][]Options
+	options map[reflect.Type][]Option
 }
 
 func NewRegistry() *Registry {
 	return &Registry{
-		options: make(map[reflect.Type][]Options),
+		options: make(map[reflect.Type][]Option),
 	}
 }
 
-func (r *Registry) Add(v any, opts ...Options) {
+func (r *Registry) Add(v any, opts ...Option) {
 	key := r.key(v)
 	r.options[key] = append(r.options[key], opts...)
 }
 
-func (r *Registry) Set(v any, opts ...Options) {
+func (r *Registry) Set(v any, opts ...Option) {
 	key := r.key(v)
 	r.options[key] = opts
 }
 
-func (r *Registry) Get(v any) []Options {
+func (r *Registry) Get(v any) []Option {
 	key := r.key(v)
 	return r.options[key]
 }

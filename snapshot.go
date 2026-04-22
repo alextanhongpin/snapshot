@@ -12,7 +12,7 @@ type S struct {
 	r *internal.Runner
 }
 
-func New(t *testing.T, opts ...Options) *S {
+func New(t *testing.T, opts ...Option) *S {
 	t.Helper()
 
 	opts = append(opts, internal.WithOutputFile(t.Name()))
@@ -29,7 +29,7 @@ func New(t *testing.T, opts ...Options) *S {
 	}
 }
 
-func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, error), opts ...Options) DBTX {
+func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, error), opts ...Option) DBTX {
 	return s.r.DB(db, func(err error) {
 		t := s.t
 		t.Helper()
@@ -37,7 +37,7 @@ func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, 
 	}, transform)
 }
 
-func (s *S) Text(v any, opts ...Options) {
+func (s *S) Text(v any, opts ...Option) {
 	if err := s.r.Text(v, opts...); err != nil {
 		t := s.t
 		t.Helper()
@@ -45,7 +45,7 @@ func (s *S) Text(v any, opts ...Options) {
 	}
 }
 
-func (s *S) Snap(v any, opts ...Options) {
+func (s *S) Snap(v any, opts ...Option) {
 	if err := s.r.Snap(v, opts...); err != nil {
 		t := s.t
 		t.Helper()
@@ -53,7 +53,7 @@ func (s *S) Snap(v any, opts ...Options) {
 	}
 }
 
-func (s *S) JSON(v any, opts ...Options) {
+func (s *S) JSON(v any, opts ...Option) {
 	if err := s.r.JSON(v, opts...); err != nil {
 		t := s.t
 		t.Helper()
@@ -61,7 +61,7 @@ func (s *S) JSON(v any, opts ...Options) {
 	}
 }
 
-func (s *S) YAML(v any, opts ...Options) {
+func (s *S) YAML(v any, opts ...Option) {
 	if err := s.r.YAML(v, opts...); err != nil {
 		t := s.t
 		t.Helper()
@@ -69,11 +69,11 @@ func (s *S) YAML(v any, opts ...Options) {
 	}
 }
 
-func (s *S) HTTPFunc(next http.HandlerFunc, opts ...Options) http.Handler {
+func (s *S) HTTPFunc(next http.HandlerFunc, opts ...Option) http.Handler {
 	return s.HTTP(http.HandlerFunc(next))
 }
 
-func (s *S) HTTP(next http.Handler, opts ...Options) http.Handler {
+func (s *S) HTTP(next http.Handler, opts ...Option) http.Handler {
 	return s.r.HTTP(next, func(err error) {
 		t := s.t
 		t.Helper()
@@ -81,6 +81,6 @@ func (s *S) HTTP(next http.Handler, opts ...Options) http.Handler {
 	}, opts...)
 }
 
-func (s *S) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {
+func (s *S) RoundTrip(rt http.RoundTripper, opts ...Option) http.RoundTripper {
 	return s.r.RoundTrip(rt, opts...)
 }

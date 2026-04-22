@@ -9,7 +9,16 @@ import (
 	"strings"
 )
 
-type options struct {
+type validOptions interface {
+	Comparer() comparer
+	Encoder() encoder
+	Filter() filter
+	Masker() transformer
+	Name() string
+	Writer() io.Writer
+}
+
+type Options struct {
 	comparer comparer
 	encoder  encoder
 	filter   filter
@@ -18,7 +27,7 @@ type options struct {
 	registry *Registry
 	writer   io.Writer
 
-	// Options.
+	// Option.
 	artifactDir    string
 	color          bool
 	filters        []string
@@ -32,7 +41,7 @@ type options struct {
 	update         bool
 }
 
-func NewOptions() *options {
+func NewOptions() *Options {
 	set := NewSet[string]()
 	var update bool
 	{
@@ -41,7 +50,7 @@ func NewOptions() *options {
 			update, _ = strconv.ParseBool(f.Value.String())
 		}
 	}
-	return &options{
+	return &Options{
 		color:     true,
 		set:       set,
 		encoder:   new(JSONEncoder),
@@ -55,8 +64,8 @@ func NewOptions() *options {
 	}
 }
 
-func (o *options) Clone() *options {
-	return &options{
+func (o *Options) Clone() *Options {
+	return &Options{
 		comparer: o.comparer,
 		encoder:  o.encoder,
 		filter:   o.filter,
@@ -79,7 +88,14 @@ func (o *options) Clone() *options {
 	}
 }
 
-func (o *options) Filter() filter {
+func (o *Options) Name() string {
+	return o.name
+}
+func (o *Options) Encoder() encoder {
+	return o.encoder
+}
+
+func (o *Options) Filter() filter {
 	if o.filter != nil {
 		return o.filter
 	}
@@ -92,7 +108,15 @@ func (o *options) Filter() filter {
 	return f
 }
 
-func (o *options) Comparer() comparer {
+func (o *Options) Registry() *Registry {
+	return o.registry
+}
+
+func (o *Options) Writer() io.Writer {
+	return o.writer
+}
+
+func (o *Options) Comparer() comparer {
 	if o.comparer != nil {
 		return o.comparer
 	}
@@ -103,7 +127,7 @@ func (o *options) Comparer() comparer {
 		On(o.notify)
 }
 
-func (o *options) Masker() transformer {
+func (o *Options) Masker() transformer {
 	if o.masker != nil {
 		return o.masker
 	}
@@ -114,27 +138,27 @@ func (o *options) Masker() transformer {
 		On(o.notify)
 }
 
-func (o *options) with(opts ...Options) *options {
+func (o *Options) with(opts ...Option) *Options {
 	return o.Clone().apply(opts...)
 }
 
-func (o *options) apply(opts ...Options) *options {
+func (o *Options) apply(opts ...Option) *Options {
 	for _, opt := range opts {
 		opt(o)
 	}
 	return o
 }
 
-type Options func(*options)
+type Option func(*Options)
 
-func WithUpdate(update bool) Options {
-	return func(o *options) {
+func WithUpdate(update bool) Option {
+	return func(o *Options) {
 		o.update = update
 	}
 }
 
-func WithFilter(filters ...string) Options {
-	return func(o *options) {
+func WithFilter(filters ...string) Option {
+	return func(o *Options) {
 		if len(filters)%2 != 0 {
 			panic("invalid filters length")
 		}
@@ -143,39 +167,39 @@ func WithFilter(filters ...string) Options {
 	}
 }
 
-func WithComparer(c comparer) Options {
-	return func(o *options) {
+func WithComparer(c comparer) Option {
+	return func(o *Options) {
 		o.comparer = c
 	}
 }
 
-func WithEncoder(enc encoder) Options {
-	return func(o *options) {
+func WithEncoder(enc encoder) Option {
+	return func(o *Options) {
 		o.encoder = enc
 	}
 }
 
-func WithOutputDir(dir string) Options {
-	return func(o *options) {
+func WithOutputDir(dir string) Option {
+	return func(o *Options) {
 		o.outputDir = dir
 	}
 }
 
-func WithOutputFile(name string) Options {
-	return func(o *options) {
+func WithOutputFile(name string) Option {
+	return func(o *Options) {
 		o.outputFile = name
 	}
 }
 
-func WithName(name string) Options {
-	return func(o *options) {
+func WithName(name string) Option {
+	return func(o *Options) {
 		o.name = name
 	}
 }
 
-func WithIgnore(patterns ...string) Options {
+func WithIgnore(patterns ...string) Option {
 	mustValidatePatterns(patterns...)
-	return func(o *options) {
+	return func(o *Options) {
 		for _, p := range patterns {
 			o.set.Add(fmt.Sprintf("ignore/%s", p))
 		}
@@ -183,9 +207,9 @@ func WithIgnore(patterns ...string) Options {
 	}
 }
 
-func WithMask(patterns ...string) Options {
+func WithMask(patterns ...string) Option {
 	mustValidatePatterns(patterns...)
-	return func(o *options) {
+	return func(o *Options) {
 		for _, p := range patterns {
 			o.set.Add(fmt.Sprintf("mask/%s", p))
 		}
@@ -193,32 +217,32 @@ func WithMask(patterns ...string) Options {
 	}
 }
 
-func WithMaskValue(maskValue string) Options {
-	return func(o *options) {
+func WithMaskValue(maskValue string) Option {
+	return func(o *Options) {
 		o.maskValue = maskValue
 	}
 }
 
-func WithColor(color bool) Options {
-	return func(o *options) {
+func WithColor(color bool) Option {
+	return func(o *Options) {
 		o.color = color
 	}
 }
 
-func WithOutput(w io.Writer) Options {
-	return func(o *options) {
+func WithOutput(w io.Writer) Option {
+	return func(o *Options) {
 		o.writer = w
 	}
 }
 
-func WithArtifactDir(artifactDir string) Options {
-	return func(o *options) {
+func WithArtifactDir(artifactDir string) Option {
+	return func(o *Options) {
 		o.artifactDir = artifactDir
 	}
 }
 
-func WithRegistry(registry *Registry) Options {
-	return func(o *options) {
+func WithRegistry(registry *Registry) Option {
+	return func(o *Options) {
 		o.registry = registry
 	}
 }

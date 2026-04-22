@@ -11,12 +11,12 @@ import (
 type RoundTripper struct {
 	r       *Runner
 	rt      http.RoundTripper
-	options []Options
+	options []Option
 }
 
 // RoundTrip is a function that takes a testing object and a variadic list of options.
 // It returns a new RoundTripper instance with these values.
-func NewRoundTrip(r *Runner, rt http.RoundTripper, options ...Options) *RoundTripper {
+func NewRoundTrip(r *Runner, rt http.RoundTripper, options ...Option) *RoundTripper {
 	return &RoundTripper{
 		r:       r,
 		rt:      cmp.Or(rt, http.DefaultTransport),

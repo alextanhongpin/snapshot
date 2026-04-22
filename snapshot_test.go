@@ -151,7 +151,7 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(body)
 	}
 
-	opts := []snapshot.Options{
+	opts := []snapshot.Option{
 		snapshot.Output(t.Output()),
 		snapshot.Ignore("$.request.body", "$.response.body"),
 	}
@@ -207,7 +207,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 		})
 	}
 
-	opts := []snapshot.Options{
+	opts := []snapshot.Option{
 		snapshot.Ignore("id", "created"),
 		snapshot.Mask("password", "token", "$.request.header.Authorization[]"),
 		snapshot.Output(t.Output()),

@@ -211,6 +211,7 @@ func newTxtar(comment []byte) *txtar.Archive {
 }
 
 func (r *Runner) init() {
+	var a *txtar.Archive
 	a, err := txtar.ParseFile(r.Path())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		panic(err)

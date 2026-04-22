@@ -12,8 +12,14 @@ import (
 )
 
 type encoder interface {
+	// Kind represents the file extension of the encoded type.
 	Kind() string
+
+	// Encode encodes the type to bytes.
 	Encode(any) ([]byte, error)
+
+	// Decode always returns 'any' type for comparison using cmp.Diff library.
+	// It does not return the initial type.
 	Decode([]byte) (any, error)
 }
 

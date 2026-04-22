@@ -24,7 +24,7 @@ func TestOptions_global(t *testing.T) {
 		})
 		is := assert.New(t)
 		is.NoError(err)
-		is.ErrorContains(runner.Err(), "not found: masked id")
+		is.ErrorContains(runner.Err(), "not found: mask/id")
 	})
 
 	t.Run("visited ignore", func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestOptions_global(t *testing.T) {
 		})
 		is := assert.New(t)
 		is.NoError(err)
-		is.ErrorContains(runner.Err(), "not found: ignore id")
+		is.ErrorContains(runner.Err(), "not found: ignore/id")
 	})
 }
 
@@ -65,7 +65,7 @@ func TestOptions_local(t *testing.T) {
 			"di": 1,
 		}, WithMask("id"))
 		is := assert.New(t)
-		is.ErrorContains(err, "not found: masked id")
+		is.ErrorContains(err, "not found: mask/id")
 		is.NoError(runner.Err())
 	})
 
@@ -85,7 +85,7 @@ func TestOptions_local(t *testing.T) {
 			"di": 1,
 		}, WithIgnore("id"))
 		is := assert.New(t)
-		is.ErrorContains(err, "not found: ignore id")
+		is.ErrorContains(err, "not found: ignore/id")
 		is.NoError(runner.Err())
 	})
 }

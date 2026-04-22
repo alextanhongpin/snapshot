@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -19,7 +18,7 @@ import (
 
 type Runner struct {
 	archive *txtar.Archive
-	kv      KV
+	set     *Set[string]
 	offset  int
 	options *options
 	start   int
@@ -36,8 +35,7 @@ func NewRunner(opts ...Options) *Runner {
 func (r *Runner) Err() error {
 	return cmp.Or(
 		r.removedErr(),
-		r.visitErr(r.kv, ComparerName, "ignore"),
-		r.visitErr(r.kv, MaskerName, "masked"),
+		r.visitErr(r.set),
 	)
 }
 
@@ -47,10 +45,7 @@ func (r *Runner) Text(v any, options ...Options) error {
 		return err
 	}
 
-	return cmp.Or(
-		r.visitErr(opts.kv, ComparerName, "ignore"),
-		r.visitErr(opts.kv, MaskerName, "masked"),
-	)
+	return r.visitErr(opts.set)
 }
 
 func (r *Runner) JSON(v any, options ...Options) error {
@@ -59,10 +54,7 @@ func (r *Runner) JSON(v any, options ...Options) error {
 		return err
 	}
 
-	return cmp.Or(
-		r.visitErr(opts.kv, ComparerName, "ignore"),
-		r.visitErr(opts.kv, MaskerName, "masked"),
-	)
+	return r.visitErr(opts.set)
 }
 
 func (r *Runner) YAML(v any, options ...Options) error {
@@ -71,10 +63,7 @@ func (r *Runner) YAML(v any, options ...Options) error {
 		return err
 	}
 
-	return cmp.Or(
-		r.visitErr(opts.kv, ComparerName, "ignore"),
-		r.visitErr(opts.kv, MaskerName, "masked"),
-	)
+	return r.visitErr(opts.set)
 }
 
 func (r *Runner) Save() error {
@@ -140,8 +129,9 @@ func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...O
 		return cmp.Or(
 			runner.snap(NewRequest(r), opts.with(WithEncoder(new(RequestEncoder)))),
 			runner.snap(NewResponse(w), opts.with(WithEncoder(new(ResponseEncoder)))),
-			runner.visitErr(opts.kv, ComparerName, "ignore"),
-			runner.visitErr(opts.kv, MaskerName, "masked"),
+			// VisitErr must be specified separately because this requires two snap
+			// request.
+			runner.visitErr(opts.set),
 		)
 	}
 
@@ -181,13 +171,12 @@ func (r *Runner) removedErr() error {
 	return nil
 }
 
-func (r *Runner) visitErr(kv KV, key, msg string) error {
-	res := kv.Values(key)
+func (r *Runner) visitErr(set *Set[string]) error {
+	res := set.Slice()
 	if len(res) == 0 {
 		return nil
 	}
-	sort.Strings(res)
-	return fmt.Errorf("%w: %s %s", ErrNotFound, msg, strings.Join(res, ", "))
+	return fmt.Errorf("%w: %s", ErrNotFound, strings.Join(res, ", "))
 }
 
 func (r *Runner) Dump(v any, options ...Options) (txtar.File, error) {
@@ -210,27 +199,48 @@ func newTxtar(comment []byte) *txtar.Archive {
 	return a
 }
 
-func (r *Runner) init() {
-	var a *txtar.Archive
+func (r *Runner) loadOrCreate() *txtar.Archive {
+	comment := fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	// Update.
+	if r.options.update {
+		return newTxtar(comment)
+	}
+
+	// Load.
 	a, err := txtar.ParseFile(r.Path())
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) {
+		// Create.
+		return newTxtar(comment)
+	}
+	if err != nil {
 		panic(err)
 	}
 
-	comment := fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
-	if a == nil || r.options.update {
-		a = newTxtar(comment)
-	}
+	return a
+}
 
+func (r *Runner) init() {
+	a := r.loadOrCreate()
 	r.archive = a
 	r.start = len(a.Files)
 
-	r.kv = r.options.kv
-	r.options.kv = NewKV()
+	// Separate global and local sets.
+	// Global sets checks are defered at the end of t.Cleanup.
+	// Local sets ensures keys specified per operation is used immediately.
+
+	// Global.
+	r.set = r.options.set
+
+	// Local.
+	r.options.set = NewSet[string]()
+
 	notify := r.options.notify
-	r.options.notify = func(name, data string) {
-		notify(name, data)
-		r.options.kv.Remove(name, data)
+	r.options.notify = func(key string) {
+		// Remove global.
+		notify(key)
+
+		// Remove local.
+		r.options.set.Remove(key)
 	}
 }
 

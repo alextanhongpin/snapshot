@@ -21,9 +21,8 @@ func TestComparer(t *testing.T) {
 		is := assert.New(t)
 
 		c := NewComparer().
-			On(func(key, val string) {
-				is.Equal("comparer", key)
-				is.Equal("id", val)
+			On(func(key string) {
+				is.Equal("ignore/id", key)
 			}).
 			Ignore("id")
 

@@ -44,8 +44,7 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	if err := cmp.Or(
 		runner.snap(NewRequest(r), opts.with(WithEncoder(new(RequestEncoder)))),
 		runner.snap(NewResponse(w), opts.with(WithEncoder(new(ResponseEncoder)))),
-		runner.visitErr(opts.kv, ComparerName, "ignore"),
-		runner.visitErr(opts.kv, MaskerName, "masked"),
+		runner.visitErr(opts.set),
 	); err != nil {
 		return nil, err
 	}

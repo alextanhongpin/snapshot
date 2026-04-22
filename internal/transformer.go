@@ -11,24 +11,21 @@ type transformer interface {
 }
 
 var (
-	MaskValue  = "[REDACTED]"
-	MaskerName = "masker"
+	MaskValue = "[REDACTED]"
 )
 
 var _ transformer = (*Masker)(nil)
 
 type Masker struct {
 	value    string
-	name     string
-	notify   func(string, string)
+	notify   func(string)
 	patterns []string
 }
 
 func NewMasker() *Masker {
 	return &Masker{
 		value:  MaskValue,
-		name:   MaskerName,
-		notify: func(string, string) {},
+		notify: func(string) {},
 	}
 }
 
@@ -37,7 +34,7 @@ func (m *Masker) MaskValue(value string) *Masker {
 	return m
 }
 
-func (m *Masker) On(fn func(string, string)) *Masker {
+func (m *Masker) On(fn func(string)) *Masker {
 	m.notify = fn
 	return m
 }
@@ -69,7 +66,7 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 	// Handle lowercase issue with yaml...
 	for _, p := range m.patterns {
 		if strings.EqualFold(p, path) || strings.EqualFold(p, field) {
-			m.notify(m.name, p)
+			m.notify(fmt.Sprintf("mask/%s", p))
 			return m.value
 		}
 	}

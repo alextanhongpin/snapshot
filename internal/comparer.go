@@ -1,12 +1,11 @@
 package internal
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
 )
-
-var ComparerName = "comparer"
 
 type comparer interface {
 	Compare(want, got any) error
@@ -16,15 +15,13 @@ var _ comparer = (*Comparer)(nil)
 
 type Comparer struct {
 	color   bool
-	name    string
-	notify  func(string, string)
+	notify  func(string)
 	options cmp.Options
 }
 
 func NewComparer() *Comparer {
 	return &Comparer{
-		name:   ComparerName,
-		notify: func(string, string) {},
+		notify: func(string) {},
 	}
 }
 
@@ -38,7 +35,7 @@ func (c *Comparer) Color(color bool) *Comparer {
 	return c
 }
 
-func (c *Comparer) On(fn func(string, string)) *Comparer {
+func (c *Comparer) On(fn func(string)) *Comparer {
 	c.notify = fn
 	return c
 }
@@ -69,7 +66,7 @@ func (c *Comparer) ignore(patterns []string) cmp.Option {
 
 		for _, p := range patterns {
 			if strings.EqualFold(p, field) || strings.EqualFold(p, fullPath) {
-				c.notify(c.name, p)
+				c.notify(fmt.Sprintf("ignore/%s", p))
 				return true
 			}
 		}

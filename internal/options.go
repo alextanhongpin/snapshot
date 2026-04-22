@@ -13,7 +13,7 @@ type options struct {
 	comparer comparer
 	encoder  encoder
 	filter   filter
-	kv       KV
+	set      *Set[string]
 	masker   transformer
 	registry *Registry
 	writer   io.Writer
@@ -26,14 +26,14 @@ type options struct {
 	maskPatterns   []string
 	maskValue      string
 	name           string
-	notify         func(name string, data string)
+	notify         func(key string)
 	outputDir      string
 	outputFile     string
 	update         bool
 }
 
 func NewOptions() *options {
-	kv := NewKV()
+	set := NewSet[string]()
 	var update bool
 	{
 		f := flag.Lookup("update")
@@ -43,11 +43,11 @@ func NewOptions() *options {
 	}
 	return &options{
 		color:     true,
-		kv:        kv,
+		set:       set,
 		encoder:   new(JSONEncoder),
 		maskValue: MaskValue,
-		notify: func(name, value string) {
-			kv.Remove(name, value)
+		notify: func(key string) {
+			set.Remove(key)
 		},
 		outputDir: "testdata",
 		registry:  NewRegistry(),
@@ -60,7 +60,7 @@ func (o *options) Clone() *options {
 		comparer: o.comparer,
 		encoder:  o.encoder,
 		filter:   o.filter,
-		kv:       o.kv,
+		set:      o.set,
 		masker:   o.masker,
 		registry: o.registry,
 		writer:   o.writer,
@@ -192,7 +192,9 @@ func WithName(name string) Options {
 func WithIgnore(patterns ...string) Options {
 	mustValidatePatterns(patterns...)
 	return func(o *options) {
-		o.kv.Add(ComparerName, patterns...)
+		for _, p := range patterns {
+			o.set.Add(fmt.Sprintf("ignore/%s", p))
+		}
 		o.ignorePatterns = append(o.ignorePatterns, patterns...)
 	}
 }
@@ -200,7 +202,9 @@ func WithIgnore(patterns ...string) Options {
 func WithMask(patterns ...string) Options {
 	mustValidatePatterns(patterns...)
 	return func(o *options) {
-		o.kv.Add(MaskerName, patterns...)
+		for _, p := range patterns {
+			o.set.Add(fmt.Sprintf("mask/%s", p))
+		}
 		o.maskPatterns = append(o.maskPatterns, patterns...)
 	}
 }

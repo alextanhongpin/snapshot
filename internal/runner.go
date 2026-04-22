@@ -114,7 +114,7 @@ func (r *Runner) Path() string {
 	return filepath.Join(dir, file+".snap")
 }
 
-func (runner *Runner) HTTP(next http.Handler, options ...Options) (http.Handler, func() error) {
+func (runner *Runner) HTTP(next http.Handler, callback func(error), options ...Options) http.Handler {
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
 		br, _, err := ReadRequestBody(r)
 		if err != nil {
@@ -145,27 +145,25 @@ func (runner *Runner) HTTP(next http.Handler, options ...Options) (http.Handler,
 		)
 	}
 
-	var err error
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			err = fn(w, r)
-		}), func() error {
-			return err
+		if err := fn(w, r); err != nil {
+			callback(err)
 		}
+	})
 }
 
 func (r *Runner) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {
 	return NewRoundTrip(r, rt, opts...)
 }
 
-func (r *Runner) DB(db DBTX, transformer func(method, query string, args ...any) (any, error), callback func(error), opts ...Options) DBTX {
+func (r *Runner) DB(db DBTX, callback func(error), transformer func(method, query string, args ...any) (any, error), opts ...Options) DBTX {
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
 		v, err := transformer(method, query, args...)
 		if err != nil {
 			callback(err)
 			return
 		}
-		err = r.YAML(v, opts...)
-		if err != nil {
+		if err := r.YAML(v, opts...); err != nil {
 			callback(err)
 		}
 	}))

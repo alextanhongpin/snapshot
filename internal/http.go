@@ -57,6 +57,7 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 
+		// TODO: Don't hardcode.
 		r.ParseMultipartForm(100 << 20) // 100 MB
 		br.Seek(0, io.SeekStart)
 

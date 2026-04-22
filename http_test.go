@@ -133,7 +133,10 @@ func htmlHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	w.WriteHeader(http.StatusAccepted)
 	t := template.Must(template.New("").Parse(`<div>hello {{ . }}</div>`))
-	t.Execute(w, "world")
+	err := t.Execute(w, "world")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func uploadHandler(w http.ResponseWriter, r *http.Request) {

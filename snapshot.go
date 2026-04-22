@@ -30,14 +30,11 @@ func New(t *testing.T, opts ...Options) *S {
 }
 
 func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, error), opts ...Options) DBTX {
-	t := s.t
-	t.Helper()
-
-	return s.r.DB(db, transform, func(err error) {
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
+	return s.r.DB(db, func(err error) {
+		t := s.t
+		t.Helper()
+		t.Fatal(err)
+	}, transform)
 }
 
 func (s *S) Text(v any, opts ...Options) {
@@ -72,16 +69,11 @@ func (s *S) HTTPFunc(next http.HandlerFunc, opts ...Options) http.Handler {
 }
 
 func (s *S) HTTP(next http.Handler, opts ...Options) http.Handler {
-	t := s.t
-	t.Helper()
-
-	h, done := s.r.HTTP(next, opts...)
-	defer func() {
-		if err := done(); err != nil {
-			t.Fatal(err)
-		}
-	}()
-	return h
+	return s.r.HTTP(next, func(err error) {
+		t := s.t
+		t.Helper()
+		t.Fatal(err)
+	}, opts...)
 }
 
 func (s *S) RoundTrip(rt http.RoundTripper, opts ...Options) http.RoundTripper {

@@ -17,15 +17,15 @@ var (
 var _ transformer = (*Masker)(nil)
 
 type Masker struct {
-	value    string
 	notify   func(string)
 	patterns []string
+	value    string
 }
 
 func NewMasker() *Masker {
 	return &Masker{
-		value:  MaskValue,
 		notify: func(string) {},
+		value:  MaskValue,
 	}
 }
 
@@ -72,15 +72,4 @@ func (m *Masker) reviverFunc(paths Paths, value any) any {
 	}
 
 	return value
-}
-
-func asAny(v any) (a any, err error) {
-	var b []byte
-	b, err = json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-
-	err = json.Unmarshal(b, &a)
-	return
 }

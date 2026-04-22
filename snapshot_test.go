@@ -269,10 +269,8 @@ func (c *custom) Encode(v any) ([]byte, error) {
 }
 
 func TestSnapshot_WithCustom(t *testing.T) {
-	snap := snapshot.New(t,
-		snapshot.Encoder(&custom{}),
-	)
-	snap.JSON("foo")
-	snap.JSON(1)
-	snap.JSON(false)
+	snap := snapshot.New(t, snapshot.Encoder(&custom{}))
+	snap.Snap("foo")
+	snap.Snap(1)
+	snap.Snap(false)
 }

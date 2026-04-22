@@ -60,9 +60,9 @@ func (o *options) Clone() *options {
 		comparer: o.comparer,
 		encoder:  o.encoder,
 		filter:   o.filter,
-		set:      o.set,
 		masker:   o.masker,
 		registry: o.registry,
+		set:      o.set,
 		writer:   o.writer,
 
 		artifactDir:    o.artifactDir,

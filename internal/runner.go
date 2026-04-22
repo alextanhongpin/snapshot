@@ -13,14 +13,15 @@ import (
 	"strings"
 	"time"
 
+	gocmp "github.com/google/go-cmp/cmp"
 	"golang.org/x/tools/txtar"
 )
 
 type Runner struct {
 	archive *txtar.Archive
-	set     *Set[string]
 	offset  int
 	options *options
+	set     *Set[string]
 	start   int
 }
 
@@ -42,6 +43,15 @@ func (r *Runner) Err() error {
 func (r *Runner) Text(v any, options ...Options) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(TextEncoder)))); err != nil {
+		return err
+	}
+
+	return r.visitErr(opts.set)
+}
+
+func (r *Runner) Snap(v any, options ...Options) error {
+	opts := r.options.with(options...)
+	if err := r.snap(v, opts); err != nil {
 		return err
 	}
 
@@ -70,17 +80,15 @@ func (r *Runner) Save() error {
 	if err := r.Err(); err != nil {
 		return err
 	}
-	if dir := r.options.artifactDir; dir != "" {
-		file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
-		dest := filepath.Join(dir, file+".snap")
-		err := os.WriteFile(dest, txtar.Format(r.archive), 0644)
+
+	if p := r.ArtifactPath(); p != "" {
+		err := os.WriteFile(p, txtar.Format(r.archive), 0644)
 		if err != nil {
 			return err
 		}
 	}
 
 	// TODO: dry-run?
-
 	ok := r.options.update || r.start < r.offset
 	if !ok {
 		return nil
@@ -95,6 +103,15 @@ func (r *Runner) Save() error {
 		// Write file.
 		os.WriteFile(r.Path(), txtar.Format(r.archive), 0644),
 	)
+}
+
+func (r *Runner) ArtifactPath() string {
+	dir := r.options.artifactDir
+	if dir == "" {
+		return ""
+	}
+	file := cmp.Or(r.options.outputFile, time.Now().Format(time.DateOnly))
+	return filepath.Join(dir, file+".snap")
 }
 
 func (r *Runner) Path() string {
@@ -161,12 +178,7 @@ func (r *Runner) DB(db DBTX, callback func(error), transformer func(method, quer
 
 func (r *Runner) removedErr() error {
 	if r.start > r.offset {
-		archive := &txtar.Archive{
-			Comment: []byte("Additional snapshot found"),
-			Files:   r.archive.Files[r.offset:],
-		}
-		b := txtar.Format(archive)
-		return errors.New(string(b))
+		return NewDiffError(gocmp.Diff(r.archive.Files, r.archive.Files[r.offset:]), r.options.color)
 	}
 	return nil
 }
@@ -208,6 +220,7 @@ func (r *Runner) loadOrCreate() *txtar.Archive {
 	// Load.
 	a, err := txtar.ParseFile(r.Path())
 	if errors.Is(err, os.ErrNotExist) {
+
 		// Create.
 		return newTxtar(comment)
 	}
@@ -219,9 +232,8 @@ func (r *Runner) loadOrCreate() *txtar.Archive {
 }
 
 func (r *Runner) init() {
-	a := r.loadOrCreate()
-	r.archive = a
-	r.start = len(a.Files)
+	r.archive = r.loadOrCreate()
+	r.start = len(r.archive.Files)
 
 	// Separate global and local sets.
 	// Global sets checks are defered at the end of t.Cleanup.
@@ -259,10 +271,12 @@ func (r *Runner) snap(v any, opts *options) error {
 
 	var prev txtar.File
 	r.offset++
+	// New files added.
 	if r.offset > r.start {
 		r.archive.Files = append(r.archive.Files, curr)
 		prev = curr
 	} else {
+		// Compare with existing files.
 		prev = r.archive.Files[r.offset-1]
 	}
 
@@ -286,7 +300,7 @@ func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
 	}
 
 	return txtar.File{
-		Name: name + "." + kind,
+		Name: fmt.Sprintf("%s.%s", name, kind),
 		Data: bytes.TrimSpace(filter.Filter(b)),
 	}, nil
 }

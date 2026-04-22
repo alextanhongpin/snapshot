@@ -1,12 +1,12 @@
 package internal
 
 func Reviver(a any, fn func(paths Paths, value any) any) any {
-	var walk func(a any, paths Paths) any
-	walk = func(a any, paths Paths) any {
+	var walk func(paths Paths, a any) any
+	walk = func(paths Paths, a any) any {
 		switch t := a.(type) {
 		case map[string]any:
 			for k, v := range t {
-				t[k] = walk(v, append(paths, Path{Value: k}))
+				t[k] = walk(append(paths, Path{Value: k}), v)
 			}
 			return t
 		case []any:
@@ -17,7 +17,7 @@ func Reviver(a any, fn func(paths Paths, value any) any) any {
 			}
 
 			for i, p := range t {
-				t[i] = walk(p, paths)
+				t[i] = walk(paths, p)
 			}
 			return t
 		default:
@@ -25,5 +25,5 @@ func Reviver(a any, fn func(paths Paths, value any) any) any {
 		}
 	}
 
-	return walk(a, nil)
+	return walk(nil, a)
 }

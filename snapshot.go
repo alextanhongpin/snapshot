@@ -38,28 +38,33 @@ func (s *S) DB(db DBTX, transform func(method, query string, args ...any) (any, 
 }
 
 func (s *S) Text(v any, opts ...Options) {
-	t := s.t
-	t.Helper()
-
 	if err := s.r.Text(v, opts...); err != nil {
+		t := s.t
+		t.Helper()
+		t.Fatal(err)
+	}
+}
+
+func (s *S) Snap(v any, opts ...Options) {
+	if err := s.r.Snap(v, opts...); err != nil {
+		t := s.t
+		t.Helper()
 		t.Fatal(err)
 	}
 }
 
 func (s *S) JSON(v any, opts ...Options) {
-	t := s.t
-	t.Helper()
-
 	if err := s.r.JSON(v, opts...); err != nil {
+		t := s.t
+		t.Helper()
 		t.Fatal(err)
 	}
 }
 
 func (s *S) YAML(v any, opts ...Options) {
-	t := s.t
-	t.Helper()
-
 	if err := s.r.YAML(v, opts...); err != nil {
+		t := s.t
+		t.Helper()
 		t.Fatal(err)
 	}
 }

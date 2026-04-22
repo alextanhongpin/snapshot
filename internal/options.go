@@ -92,10 +92,6 @@ func (o *options) Filter() filter {
 	return f
 }
 
-func (o *options) Registry() *Registry {
-	return o.registry
-}
-
 func (o *options) Comparer() comparer {
 	if o.comparer != nil {
 		return o.comparer
@@ -107,11 +103,7 @@ func (o *options) Comparer() comparer {
 		On(o.notify)
 }
 
-func (o *options) Encoder() encoder {
-	return o.encoder
-}
-
-func (o *options) Transformer() transformer {
+func (o *options) Masker() transformer {
 	if o.masker != nil {
 		return o.masker
 	}
@@ -120,14 +112,6 @@ func (o *options) Transformer() transformer {
 		Mask(o.maskPatterns...).
 		MaskValue(o.maskValue).
 		On(o.notify)
-}
-
-func (o *options) build() *options {
-	opt := o.Clone()
-	opt.comparer = opt.Comparer()
-	opt.filter = opt.Filter()
-	opt.masker = opt.Transformer()
-	return opt
 }
 
 func (o *options) with(opts ...Options) *options {

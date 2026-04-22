@@ -182,14 +182,13 @@ func (r *Runner) visitErr(set *Set[string]) error {
 func (r *Runner) Dump(v any, options ...Options) (txtar.File, error) {
 	opts := r.options.
 		with(options...).
-		with(r.options.registry.Get(v)...).
-		build()
+		with(r.options.registry.Get(v)...)
 
 	return r.dump(v, opts)
 }
 
 func (r *Runner) Compare(prev, curr txtar.File, options ...Options) error {
-	opts := r.options.with(options...).build()
+	opts := r.options.with(options...)
 	return r.compare(prev, curr, opts)
 }
 
@@ -245,7 +244,7 @@ func (r *Runner) init() {
 }
 
 func (r *Runner) snap(v any, opts *options) error {
-	opts = opts.with(r.options.registry.Get(v)...).build()
+	opts = opts.with(r.options.registry.Get(v)...)
 	curr, err := r.dump(v, opts)
 	if err != nil {
 		return err
@@ -271,10 +270,10 @@ func (r *Runner) snap(v any, opts *options) error {
 }
 
 func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
-	filter := opts.filter
 	encoder := opts.encoder
+	filter := opts.Filter()
 	kind := encoder.Kind()
-	mask := opts.masker
+	mask := opts.Masker()
 	name := cmp.Or(opts.name, getTypeName(v))
 
 	if err := mask.Transform(&v); err != nil {
@@ -293,7 +292,7 @@ func (r *Runner) dump(v any, opts *options) (txtar.File, error) {
 }
 
 func (r *Runner) compare(prev, curr txtar.File, opts *options) error {
-	comparer := opts.comparer
+	comparer := opts.Comparer()
 	encoder := opts.encoder
 
 	want, wantErr := encoder.Decode(prev.Data)

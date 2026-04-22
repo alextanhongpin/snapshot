@@ -251,11 +251,11 @@ func (r *Runner) snap(v any, opts *options) error {
 
 	var prev txtar.File
 	r.offset++
-	if r.offset < r.start {
-		prev = r.archive.Files[r.offset-1]
-	} else {
+	if r.offset > r.start {
 		r.archive.Files = append(r.archive.Files, curr)
 		prev = curr
+	} else {
+		prev = r.archive.Files[r.offset-1]
 	}
 
 	return r.compare(prev, curr, opts)

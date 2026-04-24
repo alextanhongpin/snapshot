@@ -191,6 +191,12 @@ func WithOutputFile(name string) Option {
 	}
 }
 
+func WithNamef(name string, args ...any) Option {
+	return func(o *Options) {
+		o.name = fmt.Sprintf(name, args...)
+	}
+}
+
 func WithName(name string) Option {
 	return func(o *Options) {
 		o.name = name

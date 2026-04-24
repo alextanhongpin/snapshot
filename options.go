@@ -22,6 +22,7 @@ var (
 	Mask        = internal.WithMask
 	MaskValue   = internal.WithMaskValue
 	Name        = internal.WithName
+	Namef       = internal.WithNamef
 	Output      = internal.WithOutput
 	OutputDir   = internal.WithOutputDir
 	OutputFile  = internal.WithOutputFile

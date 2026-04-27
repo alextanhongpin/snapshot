@@ -2,6 +2,7 @@ package internal
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
@@ -76,16 +77,20 @@ func (c *Comparer) ignore(patterns []string) cmp.Option {
 }
 
 func normalizePath(p cmp.Path) Paths {
+	var offset int
+	for i := range len(p) {
+		if p[i].Type() == reflect.TypeFor[map[string]any]() {
+			offset = i
+			break
+		}
+	}
 	var paths Paths
-	for i := 1; i < len(p); i += 2 {
+	for i := offset + 1; i < len(p); i += 2 {
 		s := p[i].String()
 		s = strings.TrimPrefix(s, `["`)
 		s = strings.TrimSuffix(s, `"]`)
 		if s[0] == '[' {
-			p, ok := paths.Pop()
-			if !ok {
-				panic("normalizePathError/paths.Pop()")
-			}
+			p, _ := paths.Pop()
 			p.IsArray = true
 			paths.Push(p)
 		} else {

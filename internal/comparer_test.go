@@ -31,6 +31,20 @@ func TestComparer(t *testing.T) {
 		is.NoError(c.Compare(want, got))
 	})
 
+	t.Run("ignore slice", func(t *testing.T) {
+		is := assert.New(t)
+
+		c := NewComparer().
+			On(func(key string) {
+				is.Equal("ignore/id", key)
+			}).
+			Ignore("id")
+
+		want := []any{map[string]any{"id": 1}}
+		got := []any{map[string]any{"id": 2}}
+		is.NoError(c.Compare(want, got))
+	})
+
 	t.Run("no ignore", func(t *testing.T) {
 		c := NewComparer()
 		want := map[string]any{"id": 1}

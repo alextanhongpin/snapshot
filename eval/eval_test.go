@@ -1,0 +1,42 @@
+package eval_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/alextanhongpin/snapshot/eval"
+)
+
+func TestEval(t *testing.T) {
+	eval.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
+		return input + 1, nil
+	})
+}
+
+func TestEval_complex(t *testing.T) {
+	repo := new(mockRepo)
+	eval.Run(t, func(t *testing.T, ctx context.Context, u User) (int, error) {
+		if u.Name == "" {
+			return 0, errors.New("name is required")
+		}
+		return repo.Save(ctx, &u)
+	})
+}
+
+type User struct {
+	Name string `json:"name"`
+}
+type mockRepo struct{}
+
+func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
+	sess := eval.SessionFromContext(ctx)
+	if sess.Name() == "save_error" {
+		err := errors.New("saving user")
+		sess.Record("repo.Save", u, 0, err)
+		return 0, err
+	}
+	id := 1
+	sess.Record("repo.Save", u, id, nil)
+	return id, nil
+}

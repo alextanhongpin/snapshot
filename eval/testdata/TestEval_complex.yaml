@@ -1,0 +1,37 @@
+- evals:
+  - error == nil
+  - output != 0
+  input:
+    name: john
+  name: ok
+  output: 1
+  status: PASS
+  steps:
+  - input:
+      name: john
+    name: repo.Save
+    output: 1
+    status: PASS
+- error: name is required
+  evals:
+  - error != nil
+  input:
+    name: ""
+  name: no_name
+  status: PASS
+- error: saving user
+  evals:
+  - error != nil
+  input:
+    name: john
+  name: save_error
+  status: PASS
+  steps:
+  - error: saving user
+    evals:
+    - error != nil
+    input:
+      name: john
+    name: repo.Save
+    output: 0
+    status: PASS

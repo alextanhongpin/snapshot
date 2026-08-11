@@ -1,0 +1,8 @@
+- input: 1
+  name: add_one
+  output: 2
+  status: PASS
+- input: 2
+  name: add_two
+  output: 3
+  status: PASS

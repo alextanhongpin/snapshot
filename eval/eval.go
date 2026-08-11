@@ -20,14 +20,21 @@ const (
 	StatusFail = "FAIL"
 )
 
+type Eval struct {
+	Name   string `json:"name"`
+	Expr   string `json:"expr"`
+	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
+}
+
 type Step[T, V any] struct {
-	Name   string   `json:"name"`
-	Input  T        `json:"input"`
-	Output V        `json:"output,omitempty"`
-	Error  string   `json:"error,omitempty"`
-	Evals  []string `json:"evals,omitempty"`
-	Status string   `json:"status"`
-	Reason string   `json:"reason,omitempty"`
+	Name   string  `json:"name"`
+	Input  T       `json:"input"`
+	Output V       `json:"output,omitempty"`
+	Error  string  `json:"error,omitempty"`
+	Evals  []*Eval `json:"evals,omitempty"`
+	Status string  `json:"status"`
+	Reason string  `json:"reason,omitempty"`
 }
 
 type AggregateStep[T, V any] struct {
@@ -82,6 +89,7 @@ func (s *AggregateStep[T, V]) Eval() error {
 	return nil
 }
 
+// TODO: Add options WithEvals, WithOutput
 func Run[T, V any](t *testing.T, exec Exec[T, V]) {
 	path := filepath.Join("testdata", fmt.Sprintf("%s.yaml", t.Name()))
 	err := os.MkdirAll(filepath.Dir(path), 0o755)
@@ -127,6 +135,10 @@ func Run[T, V any](t *testing.T, exec Exec[T, V]) {
 	err = os.WriteFile(path, b, 0o644)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if len(steps) == 0 {
+		t.Fatal("no evaluation steps")
 	}
 }
 
@@ -181,9 +193,20 @@ func (s *Session) Record(name string, input any, output any, err error) {
 }
 
 func (s *Step[T, V]) Eval() error {
-	n := len(s.Evals)
-	for i, eval := range s.Evals {
-		program, err := expr.Compile(eval)
+	passes := len(s.Evals)
+	for _, eval := range s.Evals {
+		eval.Status = StatusPass
+		eval.Reason = ""
+		if eval.Name == "ok" {
+			eval.Expr = "error == nil"
+		}
+		if eval.Name == "err" {
+			eval.Expr = "error != nil"
+		}
+		if eval.Expr == "" {
+			panic("empty expr")
+		}
+		program, err := expr.Compile(eval.Expr)
 		if err != nil {
 			return err
 		}
@@ -202,29 +225,31 @@ func (s *Step[T, V]) Eval() error {
 		switch v := output.(type) {
 		case bool:
 			if !v {
-				if strings.Contains(eval, "output") {
-					s.Status = StatusFail
-					s.Reason = fmt.Sprintf("Eval [%d/%d] want %s, got %v", i+1, n, eval, s.Output)
-					return nil
+				passes--
+				switch {
+				case strings.Contains(eval.Expr, "output"):
+					eval.Status = StatusFail
+					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Output)
+				case strings.Contains(eval.Expr, "error"):
+					eval.Status = StatusFail
+					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Error)
+				case strings.Contains(eval.Expr, "input"):
+					eval.Status = StatusFail
+					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Input)
+				default:
+					return fmt.Errorf("evaluating: %s", eval)
 				}
-				if strings.Contains(eval, "error") {
-					s.Status = StatusFail
-					s.Reason = fmt.Sprintf("Eval [%d/%d] want %s, got %v", i+1, n, eval, s.Error)
-					return nil
-				}
-				if strings.Contains(eval, "input") {
-					s.Status = StatusFail
-					s.Reason = fmt.Sprintf("Eval [%d/%d] want %s, got %v", i+1, n, eval, s.Input)
-					return nil
-				}
-
-				return fmt.Errorf("evaluating: %s", eval)
 			}
 		default:
 			panic("output must be bool")
 		}
 	}
-	s.Status = StatusPass
-	s.Reason = ""
+	if passes != len(s.Evals) {
+		s.Status = StatusFail
+		s.Reason = fmt.Sprintf("[%d/%d] evaluations passed", passes, len(s.Evals))
+	} else {
+		s.Status = StatusPass
+		s.Reason = ""
+	}
 	return nil
 }

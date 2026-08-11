@@ -1,6 +1,10 @@
 - evals:
-  - error == nil
-  - output != 0
+  - expr: error == nil
+    name: ok
+    status: PASS
+  - expr: output != 0
+    name: no output
+    status: PASS
   input:
     name: john
   name: ok
@@ -14,14 +18,18 @@
     status: PASS
 - error: name is required
   evals:
-  - error != nil
+  - expr: error != nil
+    name: err
+    status: PASS
   input:
     name: ""
   name: no_name
   status: PASS
 - error: saving user
   evals:
-  - error != nil
+  - expr: error != nil
+    name: err
+    status: PASS
   input:
     name: john
   name: save_error
@@ -29,7 +37,9 @@
   steps:
   - error: saving user
     evals:
-    - error != nil
+    - expr: error != nil
+      name: err
+      status: PASS
     input:
       name: john
     name: repo.Save

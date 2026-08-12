@@ -1,0 +1,32 @@
+{{ define "eval" }} {{ if . }}
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+      <th>Expr</th>
+      <th>Status</th>
+      <th>Reason</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range . }}
+    <tr class='{{ if eq .Status "PASS" }}success{{ else }}error{{end}}'>
+      <td>{{.Name}}</td>
+      <td>{{or .Description "N/A"}}</td>
+      <td>{{.Expr}}</td>
+      <td>
+        {{if eq .Status "PASS"}}
+        <span style="color: green">{{ .Status }}</span>
+        {{else}}
+        <span style="color: red">{{ .Status }}</span>
+        {{end}}
+      </td>
+      <td>{{or .Reason "N/A"}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{ else }}
+<div>No data records found.</div>
+{{ end }} {{ end }}

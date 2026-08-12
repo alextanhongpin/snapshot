@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dynamic Data Table</title>
+    <style>
+      code {
+        white-space: pre;
+      }
+      table {
+        font-family: sans-serif;
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 8px;
+        text-align: left;
+      }
+      th {
+        background-color: #f2f2f2;
+      }
+      tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+      tr.success {
+        background-color: #d4edda33;
+        color: #155724;
+        /* CC = 80% opaque
+           80 = 50% opaque
+           33 = 20% opaque */
+      }
+      tr.error {
+        background-color: #f8d7da;
+        color: #721c24;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Evaluation Result</h1>
+
+    {{ template "table" . }}
+  </body>
+</html>

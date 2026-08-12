@@ -30,13 +30,13 @@ type User struct {
 type mockRepo struct{}
 
 func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
-	tCtx := eval.TestContext(ctx)
-	if tCtx.Name() == "save_error" {
+	rec := eval.FromContext(ctx)
+	if rec.GetName() == "save_error" {
 		err := errors.New("saving user")
-		tCtx.Record("repo.Save", u, 0, err)
+		rec.Record("repo.Save", u, 0, err)
 		return 0, err
 	}
 	id := 1
-	tCtx.Record("repo.Save", u, id, nil)
+	rec.Record("repo.Save", u, id, nil)
 	return id, nil
 }

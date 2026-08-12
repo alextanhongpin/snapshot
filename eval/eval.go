@@ -1,15 +1,15 @@
 package eval
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/goccy/go-yaml"
 
 	"github.com/expr-lang/expr"
 )
@@ -19,37 +19,60 @@ const (
 	StatusFail = "FAIL"
 )
 
+type executor[T, V any] = func(*testing.T, context.Context, T) (V, error)
+
 type Eval struct {
-	Name   string `json:"name"`
-	Expr   string `json:"expr"`
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Expr        string `json:"expr"`
+	Status      string `json:"status"`
+	Reason      string `json:"reason,omitempty"`
 }
 
 type Test[T, V any] struct {
-	Name   string            `json:"name"`
-	Input  T                 `json:"input"`
-	Output V                 `json:"output,omitempty"`
-	Error  string            `json:"error,omitempty"`
-	Evals  []*Eval           `json:"evals,omitempty"`
-	Status string            `json:"status"`
-	Reason string            `json:"reason,omitempty"`
-	Tests  []*Test[any, any] `json:"tests,omitempty"`
+	Name        string            `json:"name"`
+	Description string            `json:"description,omitempty"`
+	Metadata    map[string]any    `json:"metadata,omitempty"`
+	Input       T                 `json:"input"`
+	Output      V                 `json:"output,omitempty"`
+	Error       string            `json:"error,omitempty"`
+	Evals       []*Eval           `json:"evals,omitempty"`
+	Status      string            `json:"status"`
+	Reason      string            `json:"reason,omitempty"`
+	Tests       []*Test[any, any] `json:"tests,omitempty"`
+	tests       []*Test[any, any]
+}
+
+func (t *Test[T, V]) GetName() string {
+	return t.Name
+}
+
+func (t *Test[T, V]) Record(name string, input any, output any, err error) {
+	var errMsg string
+	if err != nil {
+		errMsg = err.Error()
+	}
+	t.AddSubTest(&Test[any, any]{
+		Name:   name,
+		Input:  input,
+		Output: output,
+		Error:  errMsg,
+	})
 }
 
 func (t *Test[T, V]) AddSubTest(test *Test[any, any]) {
-	st, ok := t.find(test.Name)
-	if ok {
+	if st, ok := t.find(test.Name); ok {
 		st.Input = test.Input
 		st.Output = test.Output
 		st.Error = test.Error
-		return
+		t.Tests = append(t.Tests, st)
+	} else {
+		t.Tests = append(t.Tests, test)
 	}
-	t.Tests = append(t.Tests, test)
 }
 
 func (t *Test[T, V]) find(name string) (*Test[any, any], bool) {
-	for _, test := range t.Tests {
+	for _, test := range t.tests {
 		if test.Name == name {
 			return test, true
 		}
@@ -59,8 +82,8 @@ func (t *Test[T, V]) find(name string) (*Test[any, any], bool) {
 }
 
 // TODO: Add options WithEvals, WithOutput
-func Run[T, V any](t *testing.T, exec Exec[T, V]) {
-	path := filepath.Join("testdata", fmt.Sprintf("%s.yaml", t.Name()))
+func Run[T, V any](t *testing.T, exec executor[T, V]) {
+	path := filepath.Join("testdata", t.Name()+".yaml")
 	err := os.MkdirAll(filepath.Dir(path), 0o755)
 	if err != nil {
 		t.Fatal(err)
@@ -72,93 +95,95 @@ func Run[T, V any](t *testing.T, exec Exec[T, V]) {
 			t.Fatal(err)
 		}
 	}
-
-	var tests []*Test[T, V]
-	err = yaml.Unmarshal(b, &tests)
+	r := bytes.NewReader(b)
+	w, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer w.Close()
+	runner := NewRunner(r, w, NewYAMLCodec(), exec)
+	runner.Run(t)
+}
+
+type Runner[T, V any] struct {
+	e executor[T, V]
+	c codec
+	r io.Reader
+	w io.Writer
+}
+
+func NewRunner[T, V any](r io.Reader, w io.Writer, c codec, e executor[T, V]) *Runner[T, V] {
+	return &Runner[T, V]{
+		e: e,
+		c: c,
+		r: r,
+		w: w,
+	}
+}
+
+func Load[T, V any](codec codec, reader io.Reader, transform func(*Test[T, V]) error) ([]*Test[T, V], error) {
+	var tests []*Test[T, V]
+	dec := codec.NewDecoder(reader)
+	for {
+		var test Test[T, V]
+		err := dec.Decode(&test)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if transform != nil {
+			err := transform(&test)
+			if err != nil {
+				return nil, err
+			}
+		}
+		tests = append(tests, &test)
+	}
+
+	return tests, nil
+}
+
+func (r *Runner[T, V]) Run(t *testing.T) {
+	codec := r.c
+	writer := r.w
+	reader := r.r
+	exec := r.e
+
+	tests, err := Load(codec, reader, func(test *Test[T, V]) error {
+		test.tests = test.Tests
+		test.Tests = nil
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	enc := codec.NewEncoder(writer)
 	for _, test := range tests {
 		t.Run(test.Name, func(t *testing.T) {
 			ctx := t.Context()
 			test.Error = ""
-			sess := &Session{name: test.Name}
-			test.Output, err = exec(t, withSessionContext(ctx, sess), test.Input)
+			res, err := exec(t, withRecorderContext(ctx, test), test.Input)
 			if err != nil {
 				test.Error = err.Error()
-			}
-
-			for _, rec := range sess.tests {
-				test.AddSubTest(rec)
+			} else {
+				test.Output = res
 			}
 			if err := test.Evaluate(); err != nil {
 				t.Error(err)
 			}
 		})
-	}
-
-	b, err = yaml.Marshal(tests)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = os.WriteFile(path, b, 0o644)
-	if err != nil {
-		t.Fatal(err)
+		err := enc.Encode(test)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if len(tests) == 0 {
 		t.Fatal("no evaluation tests")
 	}
-}
-
-type Exec[T, V any] = func(*testing.T, context.Context, T) (V, error)
-
-type contextKey string
-
-const sessionKey contextKey = "session"
-
-func withSessionContext(ctx context.Context, sess *Session) context.Context {
-	if ctx.Value(sessionKey) != nil {
-		panic("cannot nest session")
-	}
-
-	ctx = context.WithValue(ctx, sessionKey, sess)
-	return ctx
-}
-
-func sessionValue(ctx context.Context) *Session {
-	t, ok := ctx.Value(sessionKey).(*Session)
-	if !ok {
-		fmt.Printf("session not found: %T %v\n", ctx.Value(sessionKey), t)
-		return &Session{}
-	}
-	return t
-}
-
-func TestContext(ctx context.Context) *Session {
-	return sessionValue(ctx)
-}
-
-type Session struct {
-	name  string
-	tests []*Test[any, any]
-}
-
-func (t *Session) Name() string {
-	return t.name
-}
-
-func (t *Session) Record(name string, input any, output any, err error) {
-	var errMsg string
-	if err != nil {
-		errMsg = err.Error()
-	}
-	t.tests = append(t.tests, &Test[any, any]{
-		Name:   name,
-		Input:  input,
-		Output: output,
-		Error:  errMsg,
-	})
 }
 
 func (t *Test[T, V]) Evaluate() error {

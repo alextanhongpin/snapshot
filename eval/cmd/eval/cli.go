@@ -11,6 +11,7 @@ func main() {
 	cmd := &cli.Command{
 		Commands: []*cli.Command{
 			reportCmd,
+			serveCmd,
 		},
 	}
 

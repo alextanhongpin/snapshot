@@ -15,3 +15,17 @@ evals:
     expr: error == nil
     status: PASS
 status: PASS
+---
+name: add_three
+input: 3
+output: 4
+evals:
+  - name: ok
+    expr: error == nil
+    status: PASS
+  - name: intentional
+    expr: output == 3
+    status: FAIL
+    reason: "4"
+status: FAIL
+reason: "[1/2] evaluations passed"

@@ -72,6 +72,9 @@ var reportCmd = &cli.Command{
 				}
 				return string(b), nil
 			},
+			"inc": func(i int) int {
+				return i + 1
+			},
 		}).ParseFS(templates, "templates/*.html"))
 		return t.ExecuteTemplate(out, "base.html", tests)
 	},

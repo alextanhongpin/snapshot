@@ -4,42 +4,33 @@
     <meta charset="UTF-8" />
     <title>Dynamic Data Table</title>
     <style>
+      body {
+        font-family: Helvetica;
+      }
       code {
-        white-space: pre;
+        display: inline-block;
+        white-space: pre-wrap;
+        background: #fcfcfc;
+        padding: 0.25rem;
+        border-radius: 0.25rem;
+        border: 1px solid #f0f0f0;
       }
-      table {
-        font-family: sans-serif;
-        border-collapse: collapse;
-        width: 100%;
+
+      .success {
+        color: #2ecc71; /* Green */
+        background: rgba(0, 255, 0, 0.1);
       }
-      th,
-      td {
-        border: 1px solid #ddd;
-        padding: 8px;
-        text-align: left;
-      }
-      th {
-        background-color: #f2f2f2;
-      }
-      tr:nth-child(even) {
-        background-color: #f9f9f9;
-      }
-      tr.success {
-        background-color: #d4edda33;
-        color: #155724;
-        /* CC = 80% opaque
-           80 = 50% opaque
-           33 = 20% opaque */
-      }
-      tr.error {
-        background-color: #f8d7da;
-        color: #721c24;
+
+      .error {
+        background: rgba(255, 0, 0, 0.1);
+        color: #e74c3c; /* Red */
       }
     </style>
+    {{ template "style.eval_pill" }} {{ template "style.table" }}
   </head>
   <body>
     <h1>Evaluation Result</h1>
 
-    {{ template "table" . }}
+    {{ template "components.table" . }}
   </body>
 </html>

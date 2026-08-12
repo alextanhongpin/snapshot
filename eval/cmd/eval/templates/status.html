@@ -1,0 +1,17 @@
+{{ define "components.status" }}
+
+<!-- START:IF-->
+{{ if eq .Status "PASS" }}
+<small class="success">
+  &#x2714;
+  <b>{{ .Status }}</b>
+</small>
+{{ else }}
+<small class="error"
+  >&#x2716;
+  <b>{{ .Status }} {{ .Reason }}</b>
+</small>
+{{ end }}
+<!-- END:IF -->
+
+{{ end }}

@@ -3,6 +3,7 @@ package eval
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -83,6 +84,7 @@ func (t *Test[T, V]) find(name string) (*Test[any, any], bool) {
 
 // TODO: Add options WithEvals, WithOutput
 func Run[T, V any](t *testing.T, exec executor[T, V]) {
+	t.Helper()
 	path := filepath.Join("testdata", t.Name()+".yaml")
 	err := os.MkdirAll(filepath.Dir(path), 0o755)
 	if err != nil {
@@ -146,6 +148,8 @@ func Load[T, V any](codec codec, reader io.Reader, transform func(*Test[T, V]) e
 }
 
 func (r *Runner[T, V]) Run(t *testing.T) {
+	t.Helper()
+
 	codec := r.c
 	writer := r.w
 	reader := r.r
@@ -220,19 +224,27 @@ func (t *Test[T, V]) Evaluate() error {
 		case bool:
 			if !v {
 				passes--
-				var got any
+				var got string
 				switch {
 				case strings.Contains(eval.Expr, "output"):
-					got = t.Output
+					b, err := json.Marshal(t.Output)
+					if err != nil {
+						return err
+					}
+					got = string(b)
 				case strings.Contains(eval.Expr, "error"):
 					got = t.Error
 				case strings.Contains(eval.Expr, "input"):
-					got = t.Input
+					b, err := json.Marshal(t.Input)
+					if err != nil {
+						return err
+					}
+					got = string(b)
 				default:
 					return fmt.Errorf("evaluating: %s", eval.Expr)
 				}
 				eval.Status = StatusFail
-				eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, got)
+				eval.Reason = got
 			}
 		default:
 			panic("output must be bool")

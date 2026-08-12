@@ -1,42 +1,84 @@
-{{ define "table" }} {{ if . }}
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Description</th>
-      <th>Metadata</th>
-      <th>Input</th>
-      <th>Output</th>
-      <th>Error</th>
-      <th>Evals</th>
-      <th>Status</th>
-      <th>Reason</th>
-      <th>Tests</th>
-    </tr>
-  </thead>
-  <tbody>
-    {{range . }}
-    <tr class='{{ if eq .Status "PASS" }}success{{ else }}error{{end}}'>
-      <td>{{.Name}}</td>
-      <td>{{ or .Description "N/A" }}</td>
-      <td><code>{{ json .Metadata}}</code></td>
-      <td><code>{{ json .Input}}</code></td>
-      <td><code>{{ json .Output}}</code></td>
-      <td>{{ or .Error "N/A" }}</td>
-      <td>{{ template "eval" .Evals }}</td>
-      <td>
-        {{if eq .Status "PASS"}}
-        <span style="color: green">{{ .Status }}</span>
-        {{else}}
-        <span style="color: red">{{ .Status }}</span>
-        {{end}}
-      </td>
-      <td>{{ or .Reason "N/A" }}</td>
-      <td>{{ template "table" .Tests}}</td>
-    </tr>
-    {{end}}
-  </tbody>
-</table>
-{{ else }}
-<div>No data records found.</div>
-{{ end }} {{ end }}
+{{ define "style.table" }}<style>
+  .header {
+    font-weight: bold;
+    background: #eee !important;
+  }
+  .table-grid {
+    display: grid; /* Define your table columns here */
+    grid-template-columns: 0.2fr 1fr 2fr 1fr 1fr;
+    border: 1px solid #ccc;
+    width: 100%;
+  }
+  .table-row:not(.header):hover {
+    background-color: #f5f5f5;
+  }
+  .table-row {
+    display: grid; /* Inherit columns from the parent .table-grid */
+    grid-template-columns: subgrid;
+    /* Span across all columns of the parent */
+    grid-column: 1 / -1;
+    padding: 12px;
+    background-color: #fafafa;
+    border-bottom: 1px solid #eee;
+  }
+  .table-row:nth-child(even) {
+    background-color: white;
+  }
+  /* 3. Expandable Detail Row */
+  .table-detail {
+    /* Span across all columns so it behaves like a full-width row */
+    grid-column: 1 / -1;
+    padding: 16px;
+    border-bottom: 1px solid #ccc;
+  }</style
+>{{ end }} {{ define "components.table" }} {{ if . }}
+<div class="table-grid">
+  <div class="table-row header">
+    <div>Nr.</div>
+    <div>Name</div>
+    <div>Results</div>
+    <div>Eval</div>
+    <div>Status</div>
+  </div>
+
+  {{range $index, $element := . }}
+  <div class="table-row">
+    <div><b>{{ inc $index }}.</b></div>
+    <div>{{.Name}}</div>
+    <div>
+      {{ if .Metadata }}
+      <details>
+        <summary>Metadata</summary>
+        <code>{{ json .Metadata}}</code>
+      </details>
+      {{ end }} {{ if .Input }}
+      <details>
+        <summary>Input</summary>
+        <code>{{ json .Input}}</code>
+      </details>
+      {{ end }} {{ if .Output}}
+      <details>
+        <summary>Output</summary>
+        <code>{{ json .Output}}</code>
+      </details>
+      {{ end }} {{ if .Error }}
+      <details open>
+        <summary>Error</summary>
+        <code> {{ or .Error}} </code>
+      </details>
+      {{ end }}
+    </div>
+    <div>{{ template "components.eval" .Evals }}</div>
+    <div>{{ template "components.status" . }}</div>
+  </div>
+
+  {{ if .Tests }}
+  <div class="table-detail">
+    <details>
+      <summary>SubTests</summary>
+      {{ template "components.table" .Tests}}
+    </details>
+  </div>
+  {{ end }} {{end}}
+</div>
+{{ else }} N/A {{ end }} {{ end }}

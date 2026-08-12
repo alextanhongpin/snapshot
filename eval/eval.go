@@ -1,7 +1,6 @@
 package eval
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"sigs.k8s.io/yaml"
+	"github.com/goccy/go-yaml"
 
 	"github.com/expr-lang/expr"
 )
@@ -27,66 +26,36 @@ type Eval struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-type Step[T, V any] struct {
-	Name   string  `json:"name"`
-	Input  T       `json:"input"`
-	Output V       `json:"output,omitempty"`
-	Error  string  `json:"error,omitempty"`
-	Evals  []*Eval `json:"evals,omitempty"`
-	Status string  `json:"status"`
-	Reason string  `json:"reason,omitempty"`
+type Test[T, V any] struct {
+	Name   string            `json:"name"`
+	Input  T                 `json:"input"`
+	Output V                 `json:"output,omitempty"`
+	Error  string            `json:"error,omitempty"`
+	Evals  []*Eval           `json:"evals,omitempty"`
+	Status string            `json:"status"`
+	Reason string            `json:"reason,omitempty"`
+	Tests  []*Test[any, any] `json:"tests,omitempty"`
 }
 
-type AggregateStep[T, V any] struct {
-	*Step[T, V]
-	Steps []*Step[any, any] `json:"steps,omitempty"`
-}
-
-func (s *AggregateStep[T, V]) Pass() error {
-	if s.Step.Status != StatusPass {
-		return fmt.Errorf("%s: %s", s.Step.Name, s.Step.Reason)
-	}
-	for _, step := range s.Steps {
-		if step.Status != StatusPass {
-			return fmt.Errorf("%s: %s", step.Name, step.Reason)
-		}
-	}
-	return nil
-}
-
-func (s *AggregateStep[T, V]) Add(step *Step[any, any]) {
-	st, ok := s.find(step.Name)
+func (t *Test[T, V]) AddSubTest(test *Test[any, any]) {
+	st, ok := t.find(test.Name)
 	if ok {
-		st.Input = step.Input
-		st.Output = step.Output
-		st.Error = step.Error
+		st.Input = test.Input
+		st.Output = test.Output
+		st.Error = test.Error
 		return
 	}
-	s.Steps = append(s.Steps, step)
+	t.Tests = append(t.Tests, test)
 }
 
-func (s *AggregateStep[T, V]) find(name string) (*Step[any, any], bool) {
-	for _, step := range s.Steps {
-		if step.Name == name {
-			return step, true
+func (t *Test[T, V]) find(name string) (*Test[any, any], bool) {
+	for _, test := range t.Tests {
+		if test.Name == name {
+			return test, true
 		}
 	}
 
 	return nil, false
-}
-
-func (s *AggregateStep[T, V]) Eval() error {
-	err := s.Step.Eval()
-	if err != nil {
-		return err
-	}
-	for _, step := range s.Steps {
-		err := step.Eval()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // TODO: Add options WithEvals, WithOutput
@@ -104,31 +73,31 @@ func Run[T, V any](t *testing.T, exec Exec[T, V]) {
 		}
 	}
 
-	var steps []*AggregateStep[T, V]
-	err = yaml.Unmarshal(b, &steps)
+	var tests []*Test[T, V]
+	err = yaml.Unmarshal(b, &tests)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, step := range steps {
-		t.Run(step.Name, func(t *testing.T) {
+	for _, test := range tests {
+		t.Run(test.Name, func(t *testing.T) {
 			ctx := t.Context()
-			step.Error = ""
-			sess := &Session{name: step.Name}
-			step.Output, err = exec(t, WithSessionContext(ctx, sess), step.Input)
+			test.Error = ""
+			sess := &Session{name: test.Name}
+			test.Output, err = exec(t, withSessionContext(ctx, sess), test.Input)
 			if err != nil {
-				step.Error = err.Error()
+				test.Error = err.Error()
 			}
 
-			for _, rec := range sess.steps {
-				step.Add(rec)
+			for _, rec := range sess.tests {
+				test.AddSubTest(rec)
 			}
-			if err := cmp.Or(step.Eval(), step.Pass()); err != nil {
+			if err := test.Evaluate(); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 
-	b, err = yaml.Marshal(steps)
+	b, err = yaml.Marshal(tests)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +106,8 @@ func Run[T, V any](t *testing.T, exec Exec[T, V]) {
 		t.Fatal(err)
 	}
 
-	if len(steps) == 0 {
-		t.Fatal("no evaluation steps")
+	if len(tests) == 0 {
+		t.Fatal("no evaluation tests")
 	}
 }
 
@@ -148,7 +117,7 @@ type contextKey string
 
 const sessionKey contextKey = "session"
 
-func WithSessionContext(ctx context.Context, sess *Session) context.Context {
+func withSessionContext(ctx context.Context, sess *Session) context.Context {
 	if ctx.Value(sessionKey) != nil {
 		panic("cannot nest session")
 	}
@@ -157,34 +126,34 @@ func WithSessionContext(ctx context.Context, sess *Session) context.Context {
 	return ctx
 }
 
-func SessionFromContext(ctx context.Context) *Session {
-	return SessionValue(ctx)
-}
-
-func SessionValue(ctx context.Context) *Session {
-	s, ok := ctx.Value(sessionKey).(*Session)
+func sessionValue(ctx context.Context) *Session {
+	t, ok := ctx.Value(sessionKey).(*Session)
 	if !ok {
-		fmt.Printf("session not found: %T %v\n", ctx.Value(sessionKey), s)
+		fmt.Printf("session not found: %T %v\n", ctx.Value(sessionKey), t)
 		return &Session{}
 	}
-	return s
+	return t
+}
+
+func TestContext(ctx context.Context) *Session {
+	return sessionValue(ctx)
 }
 
 type Session struct {
 	name  string
-	steps []*Step[any, any]
+	tests []*Test[any, any]
 }
 
-func (s *Session) Name() string {
-	return s.name
+func (t *Session) Name() string {
+	return t.name
 }
 
-func (s *Session) Record(name string, input any, output any, err error) {
+func (t *Session) Record(name string, input any, output any, err error) {
 	var errMsg string
 	if err != nil {
 		errMsg = err.Error()
 	}
-	s.steps = append(s.steps, &Step[any, any]{
+	t.tests = append(t.tests, &Test[any, any]{
 		Name:   name,
 		Input:  input,
 		Output: output,
@@ -192,9 +161,9 @@ func (s *Session) Record(name string, input any, output any, err error) {
 	})
 }
 
-func (s *Step[T, V]) Eval() error {
-	passes := len(s.Evals)
-	for _, eval := range s.Evals {
+func (t *Test[T, V]) Evaluate() error {
+	passes := len(t.Evals)
+	for _, eval := range t.Evals {
 		eval.Status = StatusPass
 		eval.Reason = ""
 		if eval.Name == "ok" {
@@ -211,12 +180,12 @@ func (s *Step[T, V]) Eval() error {
 			return err
 		}
 		var runError error
-		if s.Error != "" {
-			runError = errors.New(s.Error)
+		if t.Error != "" {
+			runError = errors.New(t.Error)
 		}
 		output, err := expr.Run(program, map[string]any{
-			"input":  s.Input,
-			"output": s.Output,
+			"input":  t.Input,
+			"output": t.Output,
 			"error":  runError,
 		})
 		if err != nil {
@@ -226,30 +195,38 @@ func (s *Step[T, V]) Eval() error {
 		case bool:
 			if !v {
 				passes--
+				var got any
 				switch {
 				case strings.Contains(eval.Expr, "output"):
-					eval.Status = StatusFail
-					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Output)
+					got = t.Output
 				case strings.Contains(eval.Expr, "error"):
-					eval.Status = StatusFail
-					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Error)
+					got = t.Error
 				case strings.Contains(eval.Expr, "input"):
-					eval.Status = StatusFail
-					eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, s.Input)
+					got = t.Input
 				default:
-					return fmt.Errorf("evaluating: %s", eval)
+					return fmt.Errorf("evaluating: %s", eval.Expr)
 				}
+				eval.Status = StatusFail
+				eval.Reason = fmt.Sprintf("want %s, got %#v", eval.Expr, got)
 			}
 		default:
 			panic("output must be bool")
 		}
 	}
-	if passes != len(s.Evals) {
-		s.Status = StatusFail
-		s.Reason = fmt.Sprintf("[%d/%d] evaluations passed", passes, len(s.Evals))
+	if passes != len(t.Evals) {
+		t.Status = StatusFail
+		t.Reason = fmt.Sprintf("[%d/%d] evaluations passed", passes, len(t.Evals))
 	} else {
-		s.Status = StatusPass
-		s.Reason = ""
+		t.Status = StatusPass
+		t.Reason = ""
+	}
+	for _, test := range t.Tests {
+		if err := test.Evaluate(); err != nil {
+			return err
+		}
+	}
+	if t.Status != StatusPass {
+		return fmt.Errorf("%s: %s", t.Name, t.Reason)
 	}
 	return nil
 }

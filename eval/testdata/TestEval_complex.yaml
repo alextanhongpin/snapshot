@@ -1,47 +1,43 @@
-- evals:
-  - expr: error == nil
-    name: ok
-    status: PASS
-  - expr: output != 0
-    name: no output
-    status: PASS
+- name: ok
   input:
     name: john
-  name: ok
   output: 1
-  status: PASS
-  steps:
-  - input:
-      name: john
-    name: repo.Save
-    output: 1
-    status: PASS
-- error: name is required
   evals:
-  - expr: error != nil
-    name: err
+  - name: ok
+    expr: error == nil
     status: PASS
-  input:
-    name: ""
-  name: no_name
-  status: PASS
-- error: saving user
-  evals:
-  - expr: error != nil
-    name: err
+  - name: no output
+    expr: output != 0
     status: PASS
-  input:
-    name: john
-  name: save_error
   status: PASS
-  steps:
-  - error: saving user
-    evals:
-    - expr: error != nil
-      name: err
-      status: PASS
+  tests:
+  - name: repo.Save
     input:
       name: john
-    name: repo.Save
+    output: 1
+    status: PASS
+- name: no_name
+  input:
+    name: ""
+  error: name is required
+  evals:
+  - name: err
+    expr: error != nil
+    status: PASS
+  status: PASS
+- name: save_error
+  input:
+    name: john
+  error: saving user
+  evals:
+  - name: err
+    expr: error != nil
+    status: PASS
+  status: PASS
+  tests:
+  - name: repo.Save
+    input:
+      name: john
     output: 0
+    error: saving user
     status: PASS

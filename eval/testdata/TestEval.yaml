@@ -1,16 +1,16 @@
-- evals:
-  - expr: error == nil
-    name: ok
-    status: PASS
+- name: add_one
   input: 1
-  name: add_one
   output: 2
-  status: PASS
-- evals:
-  - expr: error == nil
-    name: ok
+  evals:
+  - name: ok
+    expr: error == nil
     status: PASS
+  status: PASS
+- name: add_two
   input: 2
-  name: add_two
   output: 3
+  evals:
+  - name: ok
+    expr: error == nil
+    status: PASS
   status: PASS

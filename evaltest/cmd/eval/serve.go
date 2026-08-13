@@ -82,6 +82,9 @@ var serveCmd = &cli.Command{
 			if entry.IsDir() {
 				continue
 			}
+			if entry.Name() == ".evaltest.yaml" {
+				continue
+			}
 			files = append(files, entry.Name())
 		}
 		links := make([]string, len(files))

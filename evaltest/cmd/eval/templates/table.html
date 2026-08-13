@@ -72,7 +72,17 @@
       </details>
       {{ end }}
     </div>
-    <div>{{ template "components.eval" .Evals }}</div>
+    <div>
+      {{ template "components.eval" .Evals }}
+      <!-- START:GROUP -->
+      {{ range .Groups }}
+      <div>
+        <p><b>{{ .Name }}</b></p>
+        {{ template "components.eval" .Evals }}
+      </div>
+      {{ end }}
+      <!-- END:GROUP -->
+    </div>
     <div>{{ template "components.status" . }}</div>
   </div>
 

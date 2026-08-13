@@ -32,6 +32,9 @@ func TestEval_complex(t *testing.T) {
 
 func TestEval_group(t *testing.T) {
 	evaltest.Run(t, func(t *testing.T, ctx context.Context, n int) (any, error) {
+		eval := evaltest.FromContext(ctx)
+		eval.Record("run_1", n, n+1, nil)
+		eval.Record("run_2", n, n+2, nil)
 		return n, nil
 	})
 }

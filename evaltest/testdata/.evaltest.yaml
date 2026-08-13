@@ -3,7 +3,7 @@ groups:
     evals:
       - name: non-zero
         expr: output > 0
-  - name: no err
+  - name: no error
     evals:
       - name: no error
         expr: err == nil

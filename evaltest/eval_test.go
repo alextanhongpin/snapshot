@@ -1,22 +1,22 @@
-package eval_test
+package evaltest_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/alextanhongpin/snapshot/eval"
+	"github.com/alextanhongpin/snapshot/evaltest"
 )
 
 func TestEval(t *testing.T) {
-	eval.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
 		return input + 1, nil
 	})
 }
 
 func TestEval_complex(t *testing.T) {
 	repo := new(mockRepo)
-	eval.Run(t, func(t *testing.T, ctx context.Context, u User) (int, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, u User) (int, error) {
 		if u.Name == "" {
 			return 0, errors.New("name is required")
 		}
@@ -30,13 +30,13 @@ type User struct {
 type mockRepo struct{}
 
 func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
-	rec := eval.FromContext(ctx)
-	if rec.GetName() == "save_error" {
+	eval := evaltest.FromContext(ctx)
+	if eval.Name() == "save_error" {
 		err := errors.New("saving user")
-		rec.Record("repo.Save", u, 0, err)
+		eval.Record("repo.Save", u, 0, err)
 		return 0, err
 	}
 	id := 1
-	rec.Record("repo.Save", u, id, nil)
+	eval.Record("repo.Save", u, id, nil)
 	return id, nil
 }

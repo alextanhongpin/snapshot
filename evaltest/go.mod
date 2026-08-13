@@ -1,4 +1,4 @@
-module github.com/alextanhongpin/snapshot/eval
+module github.com/alextanhongpin/snapshot/evaltest
 
 go 1.26.5
 

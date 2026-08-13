@@ -1,4 +1,4 @@
-package eval
+package evaltest
 
 import (
 	"context"
@@ -24,7 +24,7 @@ func withRecorderContext(ctx context.Context, rec recorder) context.Context {
 
 type recorder interface {
 	Record(name string, input any, output any, err error)
-	GetName() string
+	Name() string
 }
 
 func recorderValue(ctx context.Context) recorder {

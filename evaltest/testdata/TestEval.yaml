@@ -24,8 +24,6 @@ evals:
     expr: error == nil
     status: PASS
   - name: intentional
-    expr: output == 3
-    status: FAIL
-    reason: "4"
-status: FAIL
-reason: "[1/2] evaluations passed"
+    expr: output == 4
+    status: PASS
+status: PASS

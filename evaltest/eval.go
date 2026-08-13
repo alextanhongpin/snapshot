@@ -1,4 +1,4 @@
-package eval
+package evaltest
 
 import (
 	"bytes"
@@ -42,10 +42,6 @@ type Test[T, V any] struct {
 	Reason      string            `json:"reason,omitempty"`
 	Tests       []*Test[any, any] `json:"tests,omitempty"`
 	tests       []*Test[any, any]
-}
-
-func (t *Test[T, V]) GetName() string {
-	return t.Name
 }
 
 func (t *Test[T, V]) Record(name string, input any, output any, err error) {
@@ -98,7 +94,7 @@ func Run[T, V any](t *testing.T, exec executor[T, V]) {
 		}
 	}
 	r := bytes.NewReader(b)
-	w, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0o644)
+	w, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +165,7 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 		t.Run(test.Name, func(t *testing.T) {
 			ctx := t.Context()
 			test.Error = ""
-			res, err := exec(t, withRecorderContext(ctx, test), test.Input)
+			res, err := exec(t, withRecorderContext(ctx, &testRecorder[T, V]{test}), test.Input)
 			if err != nil {
 				test.Error = err.Error()
 			} else {
@@ -266,4 +262,16 @@ func (t *Test[T, V]) Evaluate() error {
 		return fmt.Errorf("%s: %s", t.Name, t.Reason)
 	}
 	return nil
+}
+
+type testRecorder[T, V any] struct {
+	test *Test[T, V]
+}
+
+func (t *testRecorder[T, V]) Record(name string, input any, output any, err error) {
+	t.test.Record(name, input, output, err)
+}
+
+func (t *testRecorder[T, V]) Name() string {
+	return t.test.Name
 }

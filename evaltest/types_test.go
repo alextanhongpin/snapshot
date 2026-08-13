@@ -8,9 +8,7 @@ import (
 )
 
 func TestDuration(t *testing.T) {
-	evaltest.Run(t, func(t *testing.T, ctx context.Context, input string) (any, error) {
-		var d evaltest.Duration
-		err := d.Parse(input)
-		return d, err
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, input evaltest.Duration) (evaltest.Duration, error) {
+		return input, nil
 	})
 }

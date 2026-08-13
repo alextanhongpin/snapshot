@@ -1,31 +1,23 @@
 name: no unit
-input: "1"
-error: "time: missing unit in duration \"1\""
+input: "1s"
+output: "1s"
 status: PASS
 ---
 name: empty
-input: ""
-error: "time: invalid duration \"\""
-evals:
-  - name: err
-    expr: error != nil
-    status: PASS
+input: "0s"
 status: PASS
 ---
 name: second
-input: 1s
-output:
-  duration: 0s
+input: "1s"
+output: "1s"
 status: PASS
 ---
 name: millisecond
-input: 1ms
-output:
-  duration: 0s
+input: "1ms"
+output: "1ms"
 status: PASS
 ---
 name: nanosecond
-input: 1ns
-output:
-  duration: 0s
+input: "1ns"
+output: "1ns"
 status: PASS

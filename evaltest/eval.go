@@ -94,12 +94,12 @@ func Run[T, V any](t *testing.T, exec executor[T, V]) {
 		}
 	}
 	r := bytes.NewReader(b)
-	w, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer w.Close()
-	runner := NewRunner(r, w, NewYAMLCodec(), exec)
+	defer f.Close()
+	runner := NewRunner(r, &delayedWriter{file: f}, NewYAMLCodec(), exec)
 	runner.Run(t)
 }
 
@@ -274,4 +274,25 @@ func (t *testRecorder[T, V]) Record(name string, input any, output any, err erro
 
 func (t *testRecorder[T, V]) Name() string {
 	return t.test.Name
+}
+
+type delayedWriter struct {
+	file        *os.File
+	isTruncated bool
+}
+
+// Write truncates the file on the first write attempt rather than at open time.
+func (dw *delayedWriter) Write(p []byte) (n int, err error) {
+	if !dw.isTruncated {
+		// Truncate file size to 0
+		if err := dw.file.Truncate(0); err != nil {
+			return 0, err
+		}
+		// Reset the I/O read/write offset back to the beginning
+		if _, err := dw.file.Seek(0, 0); err != nil {
+			return 0, err
+		}
+		dw.isTruncated = true
+	}
+	return dw.file.Write(p)
 }

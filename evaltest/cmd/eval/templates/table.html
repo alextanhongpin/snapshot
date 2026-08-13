@@ -33,7 +33,7 @@
     background: white;
   }</style
 >{{ end }} {{ define "components.table" }} {{ if . }}
-<div class="table-grid" id="table-{{.Depth}}">
+<div class="table-grid" id="table-{{$.Depth}}">
   <div class="table-row header">
     <div>Nr.</div>
     <div>Name</div>
@@ -45,7 +45,7 @@
   {{range $index, $element := .Items }}
   <div class="table-row">
     <div><b>{{ inc $index }}.</b></div>
-    <div>
+    <div {{ if eq $.Depth 1 }} class="modal-open" {{ end}}>
       <b>{{.Name}}</b>
       <p>{{.Description}}</p>
     </div>
@@ -63,7 +63,7 @@
       {{ end }} {{ if .Output}}
       <details>
         <summary>Output</summary>
-        <code>{{ json .Output}}</code>
+        <code>{{ .Output}}</code>
       </details>
       {{ end }} {{ if .Error }}
       <details open>

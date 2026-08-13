@@ -59,7 +59,7 @@ var reportCmd = &cli.Command{
 
 		r := bytes.NewReader(b)
 		codec := evaltest.NewYAMLCodec()
-		tests, err := evaltest.Load[evaltest.Test[any, any]](codec, r)
+		tests, err := evaltest.Load[evaltest.Test[any]](codec, r)
 		if err != nil {
 			return err
 		}

@@ -107,7 +107,7 @@ var serveCmd = &cli.Command{
 
 			reader := bytes.NewReader(b)
 			codec := evaltest.NewYAMLCodec()
-			tests, err := evaltest.Load[evaltest.Test[any, any]](codec, reader)
+			tests, err := evaltest.Load[evaltest.Test[any]](codec, reader)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

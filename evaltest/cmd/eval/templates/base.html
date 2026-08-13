@@ -58,11 +58,11 @@
 
     <script type="module">
       const table = document.getElementById("table-1");
-      table.querySelectorAll(".table-row").forEach((el) => {
+      table.querySelectorAll(".table-row .modal-open").forEach((el) => {
         el.addEventListener(
           "click",
           () => {
-            display(el);
+            display(el.closest(".table-row"));
           },
           false,
         );

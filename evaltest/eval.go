@@ -22,11 +22,60 @@ const (
 
 type executor[T, V any] = func(*testing.T, context.Context, T) (V, error)
 
+func newErrorMessage(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+type readOnlyTest[T any] struct {
+	Name        string               `json:"name"`
+	Description string               `json:"description"`
+	Metadata    map[string]any       `json:"metadata"`
+	Input       T                    `json:"input"`
+	Evals       []*readOnlyEval      `json:"evals"`
+	Tests       []*readOnlyTest[any] `json:"tests"`
+}
+
+func newTest[T, V any](old *readOnlyTest[T], input T, output V, err error, tests ...*Test[any, any]) *Test[T, V] {
+	return &Test[T, V]{
+		Name:        old.Name,
+		Description: old.Description,
+		Metadata:    old.Metadata,
+		Input:       input,
+		Output:      output,
+		Error:       newErrorMessage(err),
+		Evals:       newEvals(old.Evals),
+		Status:      "",
+		Reason:      "",
+		Tests:       tests,
+	}
+}
+
+type readOnlyEval struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Expr        string `json:"expr"`
+}
+
+func newEvals(evals []*readOnlyEval) []*Eval {
+	res := make([]*Eval, len(evals))
+	for i, e := range evals {
+		res[i] = &Eval{
+			Name:        e.Name,
+			Description: e.Description,
+			Expr:        e.Expr,
+		}
+	}
+	return res
+}
+
 type Eval struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Expr        string `json:"expr"`
-	Status      string `json:"status"`
+	Status      string `json:"status,omitempty"`
 	Reason      string `json:"reason,omitempty"`
 }
 
@@ -38,47 +87,11 @@ type Test[T, V any] struct {
 	Output      V                 `json:"output,omitempty"`
 	Error       string            `json:"error,omitempty"`
 	Evals       []*Eval           `json:"evals,omitempty"`
-	Status      string            `json:"status"`
+	Status      string            `json:"status,omitempty"`
 	Reason      string            `json:"reason,omitempty"`
 	Tests       []*Test[any, any] `json:"tests,omitempty"`
-	tests       []*Test[any, any]
 }
 
-func (t *Test[T, V]) Record(name string, input any, output any, err error) {
-	var errMsg string
-	if err != nil {
-		errMsg = err.Error()
-	}
-	t.AddSubTest(&Test[any, any]{
-		Name:   name,
-		Input:  input,
-		Output: output,
-		Error:  errMsg,
-	})
-}
-
-func (t *Test[T, V]) AddSubTest(test *Test[any, any]) {
-	if st, ok := t.find(test.Name); ok {
-		st.Input = test.Input
-		st.Output = test.Output
-		st.Error = test.Error
-		t.Tests = append(t.Tests, st)
-	} else {
-		t.Tests = append(t.Tests, test)
-	}
-}
-
-func (t *Test[T, V]) find(name string) (*Test[any, any], bool) {
-	for _, test := range t.tests {
-		if test.Name == name {
-			return test, true
-		}
-	}
-
-	return nil, false
-}
-
-// TODO: Add options WithEvals, WithOutput
 func Run[T, V any](t *testing.T, exec executor[T, V]) {
 	t.Helper()
 	path := filepath.Join("testdata", t.Name()+".yaml")
@@ -86,7 +99,6 @@ func Run[T, V any](t *testing.T, exec executor[T, V]) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -94,12 +106,14 @@ func Run[T, V any](t *testing.T, exec executor[T, V]) {
 		}
 	}
 	r := bytes.NewReader(b)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
+	w, err := newDelayedWriter(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	runner := NewRunner(r, &delayedWriter{file: f}, NewYAMLCodec(), exec)
+	defer func() {
+		_ = w.Close()
+	}()
+	runner := NewRunner(r, w, NewYAMLCodec(), exec)
 	runner.Run(t)
 }
 
@@ -119,28 +133,22 @@ func NewRunner[T, V any](r io.Reader, w io.Writer, c codec, e executor[T, V]) *R
 	}
 }
 
-func Load[T, V any](codec codec, reader io.Reader, transform func(*Test[T, V]) error) ([]*Test[T, V], error) {
-	var tests []*Test[T, V]
+func Load[T any](codec codec, reader io.Reader) ([]T, error) {
+	var res []T
 	dec := codec.NewDecoder(reader)
 	for {
-		var test Test[T, V]
-		err := dec.Decode(&test)
+		var t T
+		err := dec.Decode(&t)
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return nil, err
 		}
-		if transform != nil {
-			err := transform(&test)
-			if err != nil {
-				return nil, err
-			}
-		}
-		tests = append(tests, &test)
+		res = append(res, t)
 	}
 
-	return tests, nil
+	return res, nil
 }
 
 func (r *Runner[T, V]) Run(t *testing.T) {
@@ -151,52 +159,43 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 	reader := r.r
 	exec := r.e
 
-	tests, err := Load(codec, reader, func(test *Test[T, V]) error {
-		test.tests = test.Tests
-		test.Tests = nil
-		return nil
-	})
+	roTests, err := Load[readOnlyTest[T]](codec, reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	var tests []*Test[T, V]
 	enc := codec.NewEncoder(writer)
-	for _, test := range tests {
-		t.Run(test.Name, func(t *testing.T) {
+	for _, ro := range roTests {
+		t.Run(ro.Name, func(t *testing.T) {
 			ctx := t.Context()
-			test.Error = ""
-			res, err := exec(t, withRecorderContext(ctx, &testRecorder[T, V]{test}), test.Input)
+			rec := &testRecorder[T, V]{test: &ro}
+			output, err := exec(t, withRecorderContext(ctx, rec), ro.Input)
+			test := newTest(&ro, ro.Input, output, err, rec.tests...)
+			tests = append(tests, test)
+
+			err = test.Evaluate()
 			if err != nil {
-				test.Error = err.Error()
-			} else {
-				test.Output = res
-			}
-			if err := test.Evaluate(); err != nil {
 				t.Error(err)
 			}
-		})
-		err := enc.Encode(test)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
 
+			err = enc.Encode(test)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 	if len(tests) == 0 {
-		t.Fatal("no evaluation tests")
+		t.Fatal("no tests")
 	}
 }
 
 func (t *Test[T, V]) Evaluate() error {
+	if len(t.Evals) == 0 {
+		return errors.New("no evals")
+	}
 	passes := len(t.Evals)
 	for _, eval := range t.Evals {
-		eval.Status = StatusPass
-		eval.Reason = ""
-		if eval.Name == "ok" {
-			eval.Expr = "error == nil"
-		}
-		if eval.Name == "err" {
-			eval.Expr = "error != nil"
-		}
 		if eval.Expr == "" {
 			panic("empty expr")
 		}
@@ -211,7 +210,7 @@ func (t *Test[T, V]) Evaluate() error {
 		output, err := expr.Run(program, map[string]any{
 			"input":  t.Input,
 			"output": t.Output,
-			"error":  runError,
+			"err":    runError,
 		})
 		if err != nil {
 			return err
@@ -228,7 +227,7 @@ func (t *Test[T, V]) Evaluate() error {
 						return err
 					}
 					got = string(b)
-				case strings.Contains(eval.Expr, "error"):
+				case strings.Contains(eval.Expr, "err"):
 					got = t.Error
 				case strings.Contains(eval.Expr, "input"):
 					b, err := json.Marshal(t.Input)
@@ -241,6 +240,8 @@ func (t *Test[T, V]) Evaluate() error {
 				}
 				eval.Status = StatusFail
 				eval.Reason = got
+			} else {
+				eval.Status = StatusPass
 			}
 		default:
 			panic("output must be bool")
@@ -255,7 +256,7 @@ func (t *Test[T, V]) Evaluate() error {
 	}
 	for _, test := range t.Tests {
 		if err := test.Evaluate(); err != nil {
-			return err
+			return fmt.Errorf("evaluating subtests: %w", err)
 		}
 	}
 	if t.Status != StatusPass {
@@ -265,11 +266,32 @@ func (t *Test[T, V]) Evaluate() error {
 }
 
 type testRecorder[T, V any] struct {
-	test *Test[T, V]
+	test  *readOnlyTest[T]
+	tests []*Test[any, any]
+}
+
+func (t *testRecorder[T, V]) find(name string) (*readOnlyTest[any], bool) {
+	for _, test := range t.test.Tests {
+		if test.Name == name {
+			return test, true
+		}
+	}
+	return nil, false
 }
 
 func (t *testRecorder[T, V]) Record(name string, input any, output any, err error) {
-	t.test.Record(name, input, output, err)
+	old, ok := t.find(name)
+	if ok {
+		test := newTest(old, input, output, err)
+		t.tests = append(t.tests, test)
+		return
+	}
+	t.tests = append(t.tests, &Test[any, any]{
+		Name:   name,
+		Input:  input,
+		Output: output,
+		Error:  newErrorMessage(err),
+	})
 }
 
 func (t *testRecorder[T, V]) Name() string {
@@ -279,6 +301,21 @@ func (t *testRecorder[T, V]) Name() string {
 type delayedWriter struct {
 	file        *os.File
 	isTruncated bool
+}
+
+func newDelayedWriter(path string) (*delayedWriter, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil, err
+	}
+
+	return &delayedWriter{
+		file: f,
+	}, nil
+}
+
+func (dw *delayedWriter) Close() error {
+	return dw.file.Close()
 }
 
 // Write truncates the file on the first write attempt rather than at open time.

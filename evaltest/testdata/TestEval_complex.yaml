@@ -1,20 +1,20 @@
-name: no_name
+name: no name
 input:
   name: ""
 error: name is required
 evals:
   - name: err
-    expr: error != nil
+    expr: err != nil
     status: PASS
 status: PASS
 ---
-name: save_error
+name: save error
 input:
   name: john
 error: saving user
 evals:
-  - name: err
-    expr: error != nil
+  - name: has error
+    expr: err != nil
     status: PASS
 status: PASS
 tests:
@@ -23,6 +23,10 @@ tests:
       name: john
     output: 0
     error: saving user
+    evals:
+      - name: has error
+        expr: err != nil
+        status: PASS
     status: PASS
 ---
 name: ok
@@ -31,7 +35,7 @@ input:
 output: 1
 evals:
   - name: ok
-    expr: error == nil
+    expr: err == nil
     status: PASS
   - name: no output
     expr: output != 0
@@ -42,31 +46,8 @@ tests:
     input:
       name: john
     output: 1
-    status: PASS
----
-name: no_name
-input:
-  name: ""
-error: name is required
-evals:
-  - name: err
-    expr: error != nil
-    status: PASS
-status: PASS
----
-name: save_error
-input:
-  name: john
-error: saving user
-evals:
-  - name: err
-    expr: error != nil
-    status: PASS
-status: PASS
-tests:
-  - name: repo.Save
-    input:
-      name: john
-    output: 0
-    error: saving user
+    evals:
+      - name: ok
+        expr: err == nil
+        status: PASS
     status: PASS

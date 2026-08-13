@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
@@ -60,22 +59,11 @@ var reportCmd = &cli.Command{
 
 		r := bytes.NewReader(b)
 		codec := evaltest.NewYAMLCodec()
-		tests, err := evaltest.Load[any, any](codec, r, nil)
+		tests, err := evaltest.Load[evaltest.Test[any, any]](codec, r)
 		if err != nil {
 			return err
 		}
-		t := template.Must(template.New("").Funcs(template.FuncMap{
-			"json": func(v any) (string, error) {
-				b, err := json.MarshalIndent(v, "", " ")
-				if err != nil {
-					return "", err
-				}
-				return string(b), nil
-			},
-			"inc": func(i int) int {
-				return i + 1
-			},
-		}).ParseFS(templates, "templates/*.html"))
+		t := template.Must(template.New("").Funcs(funcMaps).ParseFS(templates, "templates/*.html"))
 		return t.ExecuteTemplate(out, "base.html", tests)
 	},
 }

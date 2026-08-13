@@ -5,7 +5,7 @@
   }
   .table-grid {
     display: grid; /* Define your table columns here */
-    grid-template-columns: 0.2fr 1fr 2fr 1fr 1fr;
+    grid-template-columns: 0.2fr 1fr 2fr 1fr 0.5fr;
     border: 1px solid #ccc;
     width: 100%;
   }
@@ -30,9 +30,10 @@
     grid-column: 1 / -1;
     padding: 16px;
     border-bottom: 1px solid #ccc;
+    background: white;
   }</style
 >{{ end }} {{ define "components.table" }} {{ if . }}
-<div class="table-grid">
+<div class="table-grid" id="table-{{.Depth}}">
   <div class="table-row header">
     <div>Nr.</div>
     <div>Name</div>
@@ -41,7 +42,7 @@
     <div>Status</div>
   </div>
 
-  {{range $index, $element := . }}
+  {{range $index, $element := .Items }}
   <div class="table-row">
     <div><b>{{ inc $index }}.</b></div>
     <div>
@@ -79,7 +80,8 @@
   <div class="table-detail">
     <details>
       <summary>SubTests</summary>
-      {{ template "components.table" .Tests}}
+      {{ template "components.table" (dict "Depth" (inc $.Depth) "Items"
+      .Tests)}}
     </details>
   </div>
   {{ end }} {{end}}

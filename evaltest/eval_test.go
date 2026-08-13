@@ -3,6 +3,7 @@ package evaltest_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/alextanhongpin/snapshot/evaltest"
@@ -31,7 +32,7 @@ type mockRepo struct{}
 
 func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
 	eval := evaltest.FromContext(ctx)
-	if eval.Name() == "save_error" {
+	if strings.Contains(eval.Name(), "error") {
 		err := errors.New("saving user")
 		eval.Record("repo.Save", u, 0, err)
 		return 0, err

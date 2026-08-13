@@ -1,23 +1,43 @@
 name: no unit
 input: "1s"
 output: "1s"
+evals:
+  - name: no error
+    expr: err == nil
+    status: PASS
 status: PASS
 ---
 name: empty
 input: "0s"
+evals:
+  - name: no error
+    expr: err == nil
+    status: PASS
 status: PASS
 ---
 name: second
 input: "1s"
 output: "1s"
+evals:
+  - name: no error
+    expr: err == nil
+    status: PASS
 status: PASS
 ---
 name: millisecond
 input: "1ms"
 output: "1ms"
+evals:
+  - name: no error
+    expr: err == nil
+    status: PASS
 status: PASS
 ---
 name: nanosecond
 input: "1ns"
 output: "1ns"
+evals:
+  - name: no error
+    expr: err == nil
+    status: PASS
 status: PASS

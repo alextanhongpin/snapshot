@@ -3,7 +3,7 @@ input: 1
 output: 2
 evals:
   - name: ok
-    expr: error == nil
+    expr: err == nil
     status: PASS
 status: PASS
 ---
@@ -12,7 +12,7 @@ input: 2
 output: 3
 evals:
   - name: ok
-    expr: error == nil
+    expr: err == nil
     status: PASS
 status: PASS
 ---
@@ -21,7 +21,7 @@ input: 3
 output: 4
 evals:
   - name: ok
-    expr: error == nil
+    expr: err == nil
     status: PASS
   - name: intentional
     expr: output == 4

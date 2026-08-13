@@ -18,6 +18,33 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+var funcMaps = template.FuncMap{
+	"dict": func(values ...any) (map[string]any, error) {
+		if len(values)%2 != 0 {
+			return nil, fmt.Errorf("invalid dict call: must have even number of arguments")
+		}
+		dict := make(map[string]any)
+		for i := 0; i < len(values); i += 2 {
+			key, ok := values[i].(string)
+			if !ok {
+				return nil, fmt.Errorf("dict keys must be strings")
+			}
+			dict[key] = values[i+1]
+		}
+		return dict, nil
+	},
+	"json": func(v any) (string, error) {
+		b, err := json.MarshalIndent(v, "", " ")
+		if err != nil {
+			return "", err
+		}
+		return string(b), nil
+	},
+	"inc": func(i int) int {
+		return i + 1
+	},
+}
+
 var serveCmd = &cli.Command{
 	Name:  "serve",
 	Usage: "serve",
@@ -43,18 +70,7 @@ var serveCmd = &cli.Command{
 		}
 		slog.Info("reading", "dir", dir)
 
-		t := template.Must(template.New("").Funcs(template.FuncMap{
-			"json": func(v any) (string, error) {
-				b, err := json.MarshalIndent(v, "", " ")
-				if err != nil {
-					return "", err
-				}
-				return string(b), nil
-			},
-			"inc": func(i int) int {
-				return i + 1
-			},
-		}).ParseFS(templates, "templates/*.html"))
+		t := template.Must(template.New("").Funcs(funcMaps).ParseFS(templates, "templates/*.html"))
 
 		dirFS := os.DirFS(dir)
 		entries, err := fs.ReadDir(dirFS, ".")
@@ -91,7 +107,7 @@ var serveCmd = &cli.Command{
 
 			reader := bytes.NewReader(b)
 			codec := evaltest.NewYAMLCodec()
-			tests, err := evaltest.Load[any, any](codec, reader, nil)
+			tests, err := evaltest.Load[evaltest.Test[any, any]](codec, reader)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

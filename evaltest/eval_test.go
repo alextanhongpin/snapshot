@@ -30,6 +30,12 @@ func TestEval_complex(t *testing.T) {
 	})
 }
 
+func TestEval_group(t *testing.T) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, n int) (any, error) {
+		return n, nil
+	})
+}
+
 type User struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`

@@ -1,0 +1,51 @@
+name: one group
+input: 1
+output: "1"
+status: PASS
+groups:
+  - name: number
+    evals:
+      - name: non-zero
+        expr: output > 0
+        status: PASS
+    status: PASS
+---
+name: two groups
+input: 1
+output: "1"
+status: PASS
+groups:
+  - name: number
+    evals:
+      - name: non-zero
+        expr: output > 0
+        status: PASS
+    status: PASS
+  - name: no err
+    evals:
+      - name: no error
+        expr: err == nil
+        status: PASS
+    status: PASS
+---
+name: evals with groups
+input: 1
+output: "1"
+evals:
+  - name: match output
+    expr: output == 1
+    status: PASS
+status: PASS
+groups:
+  - name: number
+    evals:
+      - name: non-zero
+        expr: output > 0
+        status: PASS
+    status: PASS
+  - name: no err
+    evals:
+      - name: no error
+        expr: err == nil
+        status: PASS
+    status: PASS

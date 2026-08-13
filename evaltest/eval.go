@@ -13,12 +13,16 @@ import (
 	"testing"
 
 	"github.com/expr-lang/expr"
+	"github.com/goccy/go-yaml"
 	"github.com/sanity-io/litter"
 )
 
 const (
 	StatusPass = "PASS"
 	StatusFail = "FAIL"
+
+	configPath = ".evaltest.yaml"
+	rootDir    = "testdata"
 )
 
 type executor[T, V any] = func(*testing.T, context.Context, T) (V, error)
@@ -37,6 +41,7 @@ type readOnlyTest[T any] struct {
 	Input       T                    `json:"input"`
 	Evals       []*readOnlyEval      `json:"evals"`
 	Tests       []*readOnlyTest[any] `json:"tests"`
+	Groups      []*readOnlyGroup     `json:"groups"`
 }
 
 func newTest[T any](old *readOnlyTest[T], input T, output any, err error, tests ...*Test[any]) *Test[T] {
@@ -52,6 +57,7 @@ func newTest[T any](old *readOnlyTest[T], input T, output any, err error, tests 
 		Status:      "",
 		Reason:      "",
 		Tests:       tests,
+		Groups:      newGroups(old.Groups),
 	}
 }
 
@@ -81,6 +87,60 @@ type Eval struct {
 	Reason      string `json:"reason,omitempty"`
 }
 
+func (e *Eval) Evaluate(input, output any, errMsg string) error {
+	if e.Expr == "" {
+		return errors.New("empty expr")
+	}
+	program, err := expr.Compile(e.Expr)
+	if err != nil {
+		return err
+	}
+	var runErr error
+	if errMsg != "" {
+		runErr = errors.New(errMsg)
+	}
+	val, err := expr.Run(program, map[string]any{
+		"input":  input,
+		"output": output,
+		"err":    runErr,
+	})
+	if err != nil {
+		return err
+	}
+	switch v := val.(type) {
+	case bool:
+		if !v {
+			var got string
+			switch {
+			case strings.Contains(e.Expr, "output"):
+				b, err := json.Marshal(output)
+				if err != nil {
+					return err
+				}
+				got = string(b)
+			case strings.Contains(e.Expr, "err"):
+				got = errMsg
+			case strings.Contains(e.Expr, "input"):
+				b, err := json.Marshal(input)
+				if err != nil {
+					return err
+				}
+				got = string(b)
+			default:
+				return fmt.Errorf("evaluating: %s", e.Expr)
+			}
+			e.Status = StatusFail
+			e.Reason = got
+		} else {
+			e.Status = StatusPass
+		}
+	default:
+		panic("output must be bool")
+	}
+
+	return nil
+}
+
 type Test[T any] struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description,omitempty"`
@@ -93,11 +153,79 @@ type Test[T any] struct {
 	Status      string       `json:"status,omitempty"`
 	Reason      string       `json:"reason,omitempty"`
 	Tests       []*Test[any] `json:"tests,omitempty"`
+	Groups      []*Group     `json:"groups,omitempty"`
+}
+
+func (t *Test[T]) hasEvals() bool {
+	if len(t.Evals) == 0 {
+		if len(t.Groups) == 0 {
+			return false
+		}
+
+		for _, g := range t.Groups {
+			if len(g.Evals) == 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (t *Test[T]) Evaluate() error {
+	if !t.hasEvals() {
+		return fmt.Errorf("no evals for test: %s", t.Name)
+	}
+	var passes int
+	for _, eval := range t.Evals {
+		err := eval.Evaluate(t.Input, t.output, t.Error)
+		if err != nil {
+			return err
+		}
+		if eval.Status == StatusPass {
+			passes++
+		}
+	}
+	for _, g := range t.Groups {
+		var groupPasses int
+		for _, eval := range g.Evals {
+			err := eval.Evaluate(t.Input, t.output, t.Error)
+			if err != nil {
+				return err
+			}
+			if eval.Status == StatusPass {
+				groupPasses++
+			}
+		}
+		groupTotals := len(g.Evals)
+		if groupPasses != groupTotals {
+			g.Status = StatusFail
+			g.Reason = fmt.Sprintf("[%d/%d] evaluations passed", groupPasses, groupTotals)
+		} else {
+			g.Status = StatusPass
+		}
+	}
+	total := len(t.Evals)
+	if passes != total {
+		t.Status = StatusFail
+		t.Reason = fmt.Sprintf("[%d/%d] evaluations passed", passes, total)
+	} else {
+		t.Status = StatusPass
+		t.Reason = ""
+	}
+	for _, test := range t.Tests {
+		if err := test.Evaluate(); err != nil {
+			return fmt.Errorf("evaluating subtests: %w", err)
+		}
+	}
+	if t.Status != StatusPass {
+		return fmt.Errorf("%s: %s", t.Name, t.Reason)
+	}
+	return nil
 }
 
 func Run[T, V any](t *testing.T, exec executor[T, V]) {
 	t.Helper()
-	path := filepath.Join("testdata", t.Name()+".yaml")
+	path := filepath.Join(rootDir, t.Name()+".yaml")
 	err := os.MkdirAll(filepath.Dir(path), 0o755)
 	if err != nil {
 		t.Fatal(err)
@@ -116,23 +244,36 @@ func Run[T, V any](t *testing.T, exec executor[T, V]) {
 	defer func() {
 		_ = w.Close()
 	}()
-	runner := NewRunner(r, w, NewYAMLCodec(), exec)
+	b, err = os.ReadFile(filepath.Join(rootDir, configPath))
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+	}
+	var cfg Config
+	err = yaml.Unmarshal(b, &cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := NewRunner(r, w, NewYAMLCodec(), exec, &cfg)
 	runner.Run(t)
 }
 
 type Runner[T, V any] struct {
-	e executor[T, V]
-	c codec
-	r io.Reader
-	w io.Writer
+	e   executor[T, V]
+	c   codec
+	r   io.Reader
+	w   io.Writer
+	cfg *Config
 }
 
-func NewRunner[T, V any](r io.Reader, w io.Writer, c codec, e executor[T, V]) *Runner[T, V] {
+func NewRunner[T, V any](r io.Reader, w io.Writer, c codec, e executor[T, V], cfg *Config) *Runner[T, V] {
 	return &Runner[T, V]{
-		e: e,
-		c: c,
-		r: r,
-		w: w,
+		e:   e,
+		c:   c,
+		r:   r,
+		w:   w,
+		cfg: cfg,
 	}
 }
 
@@ -161,6 +302,7 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 	writer := r.w
 	reader := r.r
 	exec := r.e
+	cfg := r.cfg
 
 	roTests, err := Load[readOnlyTest[T]](codec, reader)
 	if err != nil {
@@ -171,101 +313,30 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 	enc := codec.NewEncoder(writer)
 	for _, ro := range roTests {
 		t.Run(ro.Name, func(t *testing.T) {
+			t.Helper()
+
 			ctx := t.Context()
 			rec := &testRecorder[T, V]{test: &ro}
 			output, err := exec(t, withRecorderContext(ctx, rec), ro.Input)
 			test := newTest(&ro, ro.Input, output, err, rec.tests...)
-			tests = append(tests, test)
-
+			err = populateGroups(cfg, test)
+			if err != nil {
+				t.Fatal(err)
+			}
 			err = test.Evaluate()
 			if err != nil {
 				t.Error(err)
 			}
-
 			err = enc.Encode(test)
 			if err != nil {
 				t.Fatal(err)
 			}
+			tests = append(tests, test)
 		})
 	}
 	if len(tests) == 0 {
 		t.Fatal("no tests")
 	}
-}
-
-func (t *Test[T]) Evaluate() error {
-	if len(t.Evals) == 0 {
-		return errors.New("no evals")
-	}
-	passes := len(t.Evals)
-	for _, eval := range t.Evals {
-		if eval.Expr == "" {
-			panic("empty expr")
-		}
-		program, err := expr.Compile(eval.Expr)
-		if err != nil {
-			return err
-		}
-		var runError error
-		if t.Error != "" {
-			runError = errors.New(t.Error)
-		}
-		output, err := expr.Run(program, map[string]any{
-			"input":  t.Input,
-			"output": t.output,
-			"err":    runError,
-		})
-		if err != nil {
-			return err
-		}
-		switch v := output.(type) {
-		case bool:
-			if !v {
-				passes--
-				var got string
-				switch {
-				case strings.Contains(eval.Expr, "output"):
-					b, err := json.Marshal(t.Output)
-					if err != nil {
-						return err
-					}
-					got = string(b)
-				case strings.Contains(eval.Expr, "err"):
-					got = t.Error
-				case strings.Contains(eval.Expr, "input"):
-					b, err := json.Marshal(t.Input)
-					if err != nil {
-						return err
-					}
-					got = string(b)
-				default:
-					return fmt.Errorf("evaluating: %s", eval.Expr)
-				}
-				eval.Status = StatusFail
-				eval.Reason = got
-			} else {
-				eval.Status = StatusPass
-			}
-		default:
-			panic("output must be bool")
-		}
-	}
-	if passes != len(t.Evals) {
-		t.Status = StatusFail
-		t.Reason = fmt.Sprintf("[%d/%d] evaluations passed", passes, len(t.Evals))
-	} else {
-		t.Status = StatusPass
-		t.Reason = ""
-	}
-	for _, test := range t.Tests {
-		if err := test.Evaluate(); err != nil {
-			return fmt.Errorf("evaluating subtests: %w", err)
-		}
-	}
-	if t.Status != StatusPass {
-		return fmt.Errorf("%s: %s", t.Name, t.Reason)
-	}
-	return nil
 }
 
 type testRecorder[T, V any] struct {

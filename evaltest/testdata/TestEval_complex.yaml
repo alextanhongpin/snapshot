@@ -47,7 +47,7 @@ evals:
   - name: ok
     expr: err == nil
     status: PASS
-  - name: no output
+  - name: has output
     expr: output.ID != 0
     status: PASS
 status: PASS

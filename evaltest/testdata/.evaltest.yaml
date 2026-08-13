@@ -1,0 +1,10 @@
+groups:
+  - name: number
+    evals:
+      - name: non-zero
+        expr: output > 0
+  - name: no err
+    evals:
+      - name: no error
+        expr: err == nil
+  - name: no evals

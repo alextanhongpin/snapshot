@@ -44,7 +44,10 @@
   {{range $index, $element := . }}
   <div class="table-row">
     <div><b>{{ inc $index }}.</b></div>
-    <div>{{.Name}}</div>
+    <div>
+      <b>{{.Name}}</b>
+      <p>{{.Description}}</p>
+    </div>
     <div>
       {{ if .Metadata }}
       <details>

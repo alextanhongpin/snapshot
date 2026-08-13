@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/alextanhongpin/snapshot/eval"
+	"github.com/alextanhongpin/snapshot/evaltest"
 	"github.com/urfave/cli/v3"
 )
 
@@ -59,8 +59,8 @@ var reportCmd = &cli.Command{
 		}
 
 		r := bytes.NewReader(b)
-		codec := eval.NewYAMLCodec()
-		tests, err := eval.Load[any, any](codec, r, nil)
+		codec := evaltest.NewYAMLCodec()
+		tests, err := evaltest.Load[any, any](codec, r, nil)
 		if err != nil {
 			return err
 		}

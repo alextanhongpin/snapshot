@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/alextanhongpin/core/http/server"
-	"github.com/alextanhongpin/snapshot/eval"
+	"github.com/alextanhongpin/snapshot/evaltest"
 	"github.com/urfave/cli/v3"
 )
 
@@ -90,8 +90,8 @@ var serveCmd = &cli.Command{
 			}
 
 			reader := bytes.NewReader(b)
-			codec := eval.NewYAMLCodec()
-			tests, err := eval.Load[any, any](codec, reader, nil)
+			codec := evaltest.NewYAMLCodec()
+			tests, err := evaltest.Load[any, any](codec, reader, nil)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

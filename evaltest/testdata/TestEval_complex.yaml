@@ -1,6 +1,8 @@
 name: no name
 input:
+  id: 0
   name: ""
+output: nil
 error: name is required
 evals:
   - name: err
@@ -10,7 +12,9 @@ status: PASS
 ---
 name: save error
 input:
+  id: 0
   name: john
+output: nil
 error: saving user
 evals:
   - name: has error
@@ -20,8 +24,9 @@ status: PASS
 tests:
   - name: repo.Save
     input:
+      id: 0
       name: john
-    output: 0
+    output: "0"
     error: saving user
     evals:
       - name: has error
@@ -31,21 +36,27 @@ tests:
 ---
 name: ok
 input:
+  id: 0
   name: john
-output: 1
+output: |-
+  &evaltest_test.User{
+    ID: 1,
+    Name: "john",
+  }
 evals:
   - name: ok
     expr: err == nil
     status: PASS
   - name: no output
-    expr: output != 0
+    expr: output.ID != 0
     status: PASS
 status: PASS
 tests:
   - name: repo.Save
     input:
+      id: 1
       name: john
-    output: 1
+    output: "1"
     evals:
       - name: ok
         expr: err == nil

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/expr-lang/expr"
+	"github.com/sanity-io/litter"
 )
 
 const (
@@ -38,13 +39,14 @@ type readOnlyTest[T any] struct {
 	Tests       []*readOnlyTest[any] `json:"tests"`
 }
 
-func newTest[T, V any](old *readOnlyTest[T], input T, output V, err error, tests ...*Test[any, any]) *Test[T, V] {
-	return &Test[T, V]{
+func newTest[T any](old *readOnlyTest[T], input T, output any, err error, tests ...*Test[any]) *Test[T] {
+	return &Test[T]{
 		Name:        old.Name,
 		Description: old.Description,
 		Metadata:    old.Metadata,
 		Input:       input,
-		Output:      output,
+		Output:      litter.Sdump(output),
+		output:      output,
 		Error:       newErrorMessage(err),
 		Evals:       newEvals(old.Evals),
 		Status:      "",
@@ -79,17 +81,18 @@ type Eval struct {
 	Reason      string `json:"reason,omitempty"`
 }
 
-type Test[T, V any] struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description,omitempty"`
-	Metadata    map[string]any    `json:"metadata,omitempty"`
-	Input       T                 `json:"input"`
-	Output      V                 `json:"output,omitempty"`
-	Error       string            `json:"error,omitempty"`
-	Evals       []*Eval           `json:"evals,omitempty"`
-	Status      string            `json:"status,omitempty"`
-	Reason      string            `json:"reason,omitempty"`
-	Tests       []*Test[any, any] `json:"tests,omitempty"`
+type Test[T any] struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+	Input       T              `json:"input"`
+	Output      string         `json:"output,omitempty"`
+	output      any
+	Error       string       `json:"error,omitempty"`
+	Evals       []*Eval      `json:"evals,omitempty"`
+	Status      string       `json:"status,omitempty"`
+	Reason      string       `json:"reason,omitempty"`
+	Tests       []*Test[any] `json:"tests,omitempty"`
 }
 
 func Run[T, V any](t *testing.T, exec executor[T, V]) {
@@ -164,7 +167,7 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var tests []*Test[T, V]
+	var tests []*Test[T]
 	enc := codec.NewEncoder(writer)
 	for _, ro := range roTests {
 		t.Run(ro.Name, func(t *testing.T) {
@@ -190,7 +193,7 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 	}
 }
 
-func (t *Test[T, V]) Evaluate() error {
+func (t *Test[T]) Evaluate() error {
 	if len(t.Evals) == 0 {
 		return errors.New("no evals")
 	}
@@ -209,7 +212,7 @@ func (t *Test[T, V]) Evaluate() error {
 		}
 		output, err := expr.Run(program, map[string]any{
 			"input":  t.Input,
-			"output": t.Output,
+			"output": t.output,
 			"err":    runError,
 		})
 		if err != nil {
@@ -267,7 +270,7 @@ func (t *Test[T, V]) Evaluate() error {
 
 type testRecorder[T, V any] struct {
 	test  *readOnlyTest[T]
-	tests []*Test[any, any]
+	tests []*Test[any]
 }
 
 func (t *testRecorder[T, V]) find(name string) (*readOnlyTest[any], bool) {
@@ -286,10 +289,11 @@ func (t *testRecorder[T, V]) Record(name string, input any, output any, err erro
 		t.tests = append(t.tests, test)
 		return
 	}
-	t.tests = append(t.tests, &Test[any, any]{
+	t.tests = append(t.tests, &Test[any]{
 		Name:   name,
 		Input:  input,
-		Output: output,
+		Output: litter.Sdump(output),
+		output: output,
 		Error:  newErrorMessage(err),
 	})
 }

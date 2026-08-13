@@ -17,15 +17,21 @@ func TestEval(t *testing.T) {
 
 func TestEval_complex(t *testing.T) {
 	repo := new(mockRepo)
-	evaltest.Run(t, func(t *testing.T, ctx context.Context, u User) (int, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, u User) (*User, error) {
 		if u.Name == "" {
-			return 0, errors.New("name is required")
+			return nil, errors.New("name is required")
 		}
-		return repo.Save(ctx, &u)
+		id, err := repo.Save(ctx, &u)
+		if err != nil {
+			return nil, err
+		}
+		u.ID = id
+		return &u, nil
 	})
 }
 
 type User struct {
+	ID   int    `json:"id"`
 	Name string `json:"name"`
 }
 type mockRepo struct{}

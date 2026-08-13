@@ -1,6 +1,6 @@
 name: add_one
 input: 1
-output: 2
+output: "2"
 evals:
   - name: ok
     expr: err == nil
@@ -9,7 +9,7 @@ status: PASS
 ---
 name: add_two
 input: 2
-output: 3
+output: "3"
 evals:
   - name: ok
     expr: err == nil
@@ -18,7 +18,7 @@ status: PASS
 ---
 name: add_three
 input: 3
-output: 4
+output: "4"
 evals:
   - name: ok
     expr: err == nil

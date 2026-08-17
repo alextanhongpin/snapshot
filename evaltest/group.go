@@ -9,13 +9,30 @@ type Config struct {
 	Groups []*readOnlyGroup `json:"groups"`
 }
 
-func (c *Config) findGroup(name string) (*readOnlyGroup, bool) {
+func (c Config) findGroup(name string) (*readOnlyGroup, bool) {
 	for _, g := range c.Groups {
 		if g.Name == name {
 			return g, true
 		}
 	}
 	return nil, false
+}
+
+func populateInputGroups[T any](cfg Config, test *inputDto[T]) error {
+	for i, g := range test.Groups {
+		grp, ok := cfg.findGroup(g.Name)
+		if !ok {
+			return fmt.Errorf("group not found: %s", g.Name)
+		}
+		fmt.Println("cloning...", grp.Evals)
+		g.Evals = slices.Clone(newEvals(grp.Evals))
+		if len(g.Evals) == 0 {
+			return fmt.Errorf("no evals for group: %s", g.Name)
+		}
+		test.Groups[i] = g
+	}
+
+	return nil
 }
 
 func populateGroups[T any](cfg *Config, test *Test[T]) error {

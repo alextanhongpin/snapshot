@@ -1,0 +1,6 @@
+input: 2
+evals:
+  - name: no error
+    expr: err == nil
+  - name: valid output
+    expr: output == 3

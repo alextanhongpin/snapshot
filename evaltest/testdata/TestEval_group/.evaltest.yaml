@@ -1,0 +1,9 @@
+groups:
+  - name: has logs
+    evals:
+      - name: has logs
+        expr: len(logs) == 2
+      - name: log one
+        expr: logs[0] == "foo"
+      - name: log two
+        expr: logs[1] == "bar"

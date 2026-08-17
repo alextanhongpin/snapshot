@@ -87,7 +87,15 @@ type Eval struct {
 	Reason      string `json:"reason,omitempty"`
 }
 
-func (e *Eval) Evaluate(input, output any, errMsg string) error {
+func (e *Eval) Evaluate(input, output any, errMsg string, logs ...any) error {
+	var err error
+	if errMsg != "" {
+		err = errors.New(errMsg)
+	}
+	return e.Evaluate2(input, output, err, logs...)
+}
+
+func (e *Eval) Evaluate2(input, output any, evalErr error, logs ...any) error {
 	if e.Expr == "" {
 		return errors.New("empty expr")
 	}
@@ -95,14 +103,11 @@ func (e *Eval) Evaluate(input, output any, errMsg string) error {
 	if err != nil {
 		return err
 	}
-	var runErr error
-	if errMsg != "" {
-		runErr = errors.New(errMsg)
-	}
 	val, err := expr.Run(program, map[string]any{
 		"input":  input,
 		"output": output,
-		"err":    runErr,
+		"err":    evalErr,
+		"logs":   logs,
 	})
 	if err != nil {
 		return err
@@ -119,7 +124,7 @@ func (e *Eval) Evaluate(input, output any, errMsg string) error {
 				}
 				got = string(b)
 			case strings.Contains(e.Expr, "err"):
-				got = errMsg
+				got = evalErr.Error()
 			case strings.Contains(e.Expr, "input"):
 				b, err := json.Marshal(input)
 				if err != nil {

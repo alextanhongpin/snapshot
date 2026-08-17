@@ -1,0 +1,5 @@
+input:
+  name:
+evals:
+  - name: error
+    expr: err != nil

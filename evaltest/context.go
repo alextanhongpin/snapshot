@@ -5,8 +5,6 @@ import (
 	"fmt"
 )
 
-type contextKey string
-
 const recorderKey contextKey = "recorder"
 
 func Name(ctx context.Context) string {

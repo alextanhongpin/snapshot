@@ -1,0 +1,6 @@
+input: 1
+evals:
+  - name: has output
+    expr: output == input
+groups:
+  - name: has logs

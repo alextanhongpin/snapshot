@@ -10,47 +10,32 @@ import (
 )
 
 func TestEval(t *testing.T) {
-	evaltest.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
+	evaltest.Run2(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
 		return input + 1, nil
 	})
 }
 
 func TestEval_complex(t *testing.T) {
-	repo := new(mockRepo)
-	evaltest.Run(t, func(t *testing.T, ctx context.Context, u User) (*User, error) {
+	type User struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+	}
+	evaltest.Run2(t, func(t *testing.T, ctx context.Context, u User) (*User, error) {
 		if u.Name == "" {
 			return nil, errors.New("name is required")
 		}
-		id, err := repo.Save(ctx, &u)
-		if err != nil {
-			return nil, err
+		if strings.Contains(t.Name(), "error") {
+			return nil, errors.ErrUnsupported
 		}
-		u.ID = id
+		u.ID = 1
 		return &u, nil
 	})
 }
 
 func TestEval_group(t *testing.T) {
-	evaltest.Run(t, func(t *testing.T, ctx context.Context, n int) (any, error) {
-		evaltest.Record(ctx, "run_1", n, n+1, nil)
-		evaltest.Record(ctx, "run_2", n, n+2, nil)
-		return n, nil
+	evaltest.Run2(t, func(t *testing.T, ctx context.Context, input any) (any, error) {
+		evaltest.Log(ctx, "foo")
+		evaltest.Log(ctx, "bar")
+		return input, nil
 	})
-}
-
-type User struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-}
-type mockRepo struct{}
-
-func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
-	if strings.Contains(evaltest.Name(ctx), "error") {
-		err := errors.New("saving user")
-		evaltest.Record(ctx, "repo.Save", u, 0, err)
-		return 0, err
-	}
-	id := 1
-	evaltest.Record(ctx, "repo.Save", u, id, nil)
-	return id, nil
 }

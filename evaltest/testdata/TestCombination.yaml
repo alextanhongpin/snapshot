@@ -1,0 +1,148 @@
+name: empty
+input: []
+output: nil
+evals:
+  - name: no output
+    expr: output == nil
+    status: PASS
+status: PASS
+---
+name: 1d
+input:
+  - - foo
+    - bar
+output: |-
+  [][]string{
+    []string{
+      "foo",
+    },
+    []string{
+      "bar",
+    },
+  }
+evals:
+  - name: valid output one
+    expr: output[0] == ["foo"]
+    status: PASS
+  - name: valid output two
+    expr: output[1] == ["bar"]
+    status: PASS
+status: PASS
+---
+name: 2d
+input:
+  - - foo
+    - bar
+  - - "1"
+    - "2"
+    - "3"
+output: |-
+  [][]string{
+    []string{
+      "foo",
+      "1",
+    },
+    []string{
+      "foo",
+      "2",
+    },
+    []string{
+      "foo",
+      "3",
+    },
+    []string{
+      "bar",
+      "1",
+    },
+    []string{
+      "bar",
+      "2",
+    },
+    []string{
+      "bar",
+      "3",
+    },
+  }
+evals:
+  - name: valid output one
+    expr: len(input[0]) * len(input[1]) == len(output)
+    status: PASS
+status: PASS
+---
+name: 3d
+input:
+  - - foo
+    - bar
+  - - "1"
+    - "2"
+    - "3"
+  - - one
+    - two
+output: |-
+  [][]string{
+    []string{
+      "foo",
+      "1",
+      "one",
+    },
+    []string{
+      "foo",
+      "1",
+      "two",
+    },
+    []string{
+      "foo",
+      "2",
+      "one",
+    },
+    []string{
+      "foo",
+      "2",
+      "two",
+    },
+    []string{
+      "foo",
+      "3",
+      "one",
+    },
+    []string{
+      "foo",
+      "3",
+      "two",
+    },
+    []string{
+      "bar",
+      "1",
+      "one",
+    },
+    []string{
+      "bar",
+      "1",
+      "two",
+    },
+    []string{
+      "bar",
+      "2",
+      "one",
+    },
+    []string{
+      "bar",
+      "2",
+      "two",
+    },
+    []string{
+      "bar",
+      "3",
+      "one",
+    },
+    []string{
+      "bar",
+      "3",
+      "two",
+    },
+  }
+evals:
+  - name: valid output one
+    expr: len(input[0]) * len(input[1]) * len(input[2]) == len(output)
+    status: PASS
+status: PASS

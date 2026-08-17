@@ -321,7 +321,7 @@ func (r *Runner[T, V]) Run(t *testing.T) {
 			test := newTest(&ro, ro.Input, output, err, rec.tests...)
 			err = populateGroups(cfg, test)
 			if err != nil {
-				t.Fatal(err)
+				t.Error(err)
 			}
 			err = test.Evaluate()
 			if err != nil {

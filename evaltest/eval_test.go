@@ -32,9 +32,8 @@ func TestEval_complex(t *testing.T) {
 
 func TestEval_group(t *testing.T) {
 	evaltest.Run(t, func(t *testing.T, ctx context.Context, n int) (any, error) {
-		eval := evaltest.FromContext(ctx)
-		eval.Record("run_1", n, n+1, nil)
-		eval.Record("run_2", n, n+2, nil)
+		evaltest.Record(ctx, "run_1", n, n+1, nil)
+		evaltest.Record(ctx, "run_2", n, n+2, nil)
 		return n, nil
 	})
 }
@@ -46,13 +45,12 @@ type User struct {
 type mockRepo struct{}
 
 func (r *mockRepo) Save(ctx context.Context, u *User) (int, error) {
-	eval := evaltest.FromContext(ctx)
-	if strings.Contains(eval.Name(), "error") {
+	if strings.Contains(evaltest.Name(ctx), "error") {
 		err := errors.New("saving user")
-		eval.Record("repo.Save", u, 0, err)
+		evaltest.Record(ctx, "repo.Save", u, 0, err)
 		return 0, err
 	}
 	id := 1
-	eval.Record("repo.Save", u, id, nil)
+	evaltest.Record(ctx, "repo.Save", u, id, nil)
 	return id, nil
 }

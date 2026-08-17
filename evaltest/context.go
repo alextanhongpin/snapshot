@@ -9,8 +9,12 @@ type contextKey string
 
 const recorderKey contextKey = "recorder"
 
-func FromContext(ctx context.Context) recorder {
-	return recorderValue(ctx)
+func Name(ctx context.Context) string {
+	return recorderValue(ctx).Name()
+}
+
+func Record(ctx context.Context, name string, input, output any, err error) {
+	recorderValue(ctx).Record(name, input, output, err)
 }
 
 func withRecorderContext(ctx context.Context, rec recorder) context.Context {

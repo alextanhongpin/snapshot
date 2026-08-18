@@ -2,11 +2,11 @@ package dump
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 )
 
@@ -80,7 +80,7 @@ func printRecursive(w io.Writer, v reflect.Value, indent int, visited map[uintpt
 
 	switch v.Kind() {
 	case reflect.Struct:
-		fmt.Fprintf(w, "%s{", v.Type().String())
+		fmt.Fprintf(w, "%s{", removeCompileGeneratedLink(v.Type().String()))
 		var ok bool
 		for i := 0; i < v.NumField(); i++ {
 			field := v.Type().Field(i)
@@ -135,30 +135,8 @@ func printRecursive(w io.Writer, v reflect.Value, indent int, visited map[uintpt
 	}
 }
 
-func Examples() {
-	type User struct {
-		Name    string
-		Age     int
-		Error   error
-		Hobbies []string
-		Next    map[string]*User
-	}
-	u := User{Name: "Charlie", Age: 28, Error: errors.New("foo"), Hobbies: []string{},
-		Next: map[string]*User{
-			"foo": &User{},
-		},
-	}
+var re = regexp.MustCompile(`·\d+`)
 
-	// Scenario 1: Print directly to Standard Output (Terminal)
-	fmt.Println("--- Writing to os.Stdout ---")
-	PrettyPrint(u)
-
-	// Scenario 2: Dump directly into an in-memory byte buffer
-	fmt.Println("\n--- Writing to bytes.Buffer ---")
-	var buf bytes.Buffer
-	FPrettyPrint(&buf, u)
-
-	// Read it out from the buffer
-	fmt.Printf("Buffer content length: %d bytes\n", buf.Len())
-	fmt.Print(buf.String())
+func removeCompileGeneratedLink(s string) string {
+	return re.ReplaceAllString(s, "")
 }

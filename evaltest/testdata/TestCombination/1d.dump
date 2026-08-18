@@ -1,0 +1,18 @@
+evaltest.Test[[][]string,interface {}]{
+  Input: [][]string{
+    []string{
+      "foo",
+      "bar",
+    },
+  },
+  Output: [][]string{
+    []string{
+      "foo",
+    },
+    []string{
+      "bar",
+    },
+  },
+  Error: nil,
+  Logs: []interface {}{},
+}

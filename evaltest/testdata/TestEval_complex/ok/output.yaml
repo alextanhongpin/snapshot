@@ -1,5 +1,0 @@
-output: |-
-  &evaltest_test.User{
-    ID: 1,
-    Name: "John Appleseed",
-  }

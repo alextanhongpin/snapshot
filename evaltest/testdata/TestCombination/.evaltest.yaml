@@ -1,0 +1,48 @@
+name: empty
+input: []
+evals:
+  - name: no output
+    expr: output == nil
+    status: PASS
+status: PASS
+---
+name: 1d
+input:
+  - - foo
+    - bar
+evals:
+  - name: valid output one
+    expr: output[0] == ["foo"]
+    status: PASS
+  - name: valid output two
+    expr: output[1] == ["bar"]
+    status: PASS
+status: PASS
+---
+name: 2d
+input:
+  - - foo
+    - bar
+  - - "1"
+    - "2"
+    - "3"
+evals:
+  - name: valid output one
+    expr: len(input[0]) * len(input[1]) == len(output)
+    status: PASS
+status: PASS
+---
+name: 3d
+input:
+  - - foo
+    - bar
+  - - "1"
+    - "2"
+    - "3"
+  - - one
+    - two
+evals:
+  - name: valid output one
+    expr: len(input[0]) * len(input[1]) * len(input[2]) == len(output)
+    status: PASS
+status: PASS

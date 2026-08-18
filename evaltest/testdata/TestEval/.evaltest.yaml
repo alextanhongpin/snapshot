@@ -1,6 +1,8 @@
+name: ok
+description: |
+  adding 1 to 2
 input: 2
 evals:
-  - name: no error
-    expr: err == nil
+  - *no_error
   - name: valid output
     expr: output == 3

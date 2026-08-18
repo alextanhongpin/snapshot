@@ -1,0 +1,11 @@
+evals: &evals
+  - name: has logs
+    expr: len(logs) == 2
+  - name: log one
+    expr: logs[0] == "foo"
+  - name: log two
+    expr: logs[1] == "bar"
+
+no_error: &no_error
+  name: no error
+  expr: err == nil

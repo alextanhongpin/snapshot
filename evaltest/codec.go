@@ -32,6 +32,9 @@ func NewYAMLCodec() *YAMLCodec {
 			yaml.IndentSequence(true),
 			yaml.UseLiteralStyleIfMultiline(true),
 		},
+		DecodeOptions: []yaml.DecodeOption{
+			yaml.ReferenceDirs(rootDir),
+		},
 	}
 }
 

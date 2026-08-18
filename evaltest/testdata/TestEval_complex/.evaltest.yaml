@@ -1,3 +1,11 @@
+name: no name
+input:
+  name:
+evals:
+  - name: error
+    expr: err != nil
+---
+name: ok
 input:
   name: John Appleseed
 evals:

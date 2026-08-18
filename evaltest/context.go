@@ -2,37 +2,37 @@ package evaltest
 
 import (
 	"context"
-	"fmt"
 )
 
-const recorderKey contextKey = "recorder"
+type contextKey string
 
-func Name(ctx context.Context) string {
-	return recorderValue(ctx).Name()
+const loggerKey contextKey = "logger"
+
+func Log(ctx context.Context, data any) {
+	loggerValue(ctx).Log(data)
 }
 
-func Record(ctx context.Context, name string, input, output any, err error) {
-	recorderValue(ctx).Record(name, input, output, err)
-}
-
-func withRecorderContext(ctx context.Context, rec recorder) context.Context {
-	if ctx.Value(recorderKey) != nil {
+func withLoggerContext(ctx context.Context, log *logger) context.Context {
+	if ctx.Value(loggerKey) != nil {
 		panic("cannot nest session")
 	}
 
-	ctx = context.WithValue(ctx, recorderKey, rec)
+	ctx = context.WithValue(ctx, loggerKey, log)
 	return ctx
 }
 
-type recorder interface {
-	Record(name string, input any, output any, err error)
-	Name() string
-}
-
-func recorderValue(ctx context.Context) recorder {
-	t, ok := ctx.Value(recorderKey).(recorder)
+func loggerValue(ctx context.Context) *logger {
+	t, ok := ctx.Value(loggerKey).(*logger)
 	if !ok {
-		panic(fmt.Errorf("recorder not found: %T %v\n", ctx.Value(recorderKey), t))
+		panic("logger context not found")
 	}
 	return t
+}
+
+type logger struct {
+	logs []any
+}
+
+func (l *logger) Log(data any) {
+	l.logs = append(l.logs, data)
 }

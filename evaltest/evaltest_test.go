@@ -10,7 +10,7 @@ import (
 )
 
 func TestEval(t *testing.T) {
-	evaltest.Run2(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
 		return input + 1, nil
 	})
 }
@@ -20,7 +20,7 @@ func TestEval_complex(t *testing.T) {
 		ID   int    `json:"id"`
 		Name string `json:"name"`
 	}
-	evaltest.Run2(t, func(t *testing.T, ctx context.Context, u User) (*User, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, u User) (*User, error) {
 		if u.Name == "" {
 			return nil, errors.New("name is required")
 		}
@@ -33,7 +33,7 @@ func TestEval_complex(t *testing.T) {
 }
 
 func TestEval_group(t *testing.T) {
-	evaltest.Run2(t, func(t *testing.T, ctx context.Context, input any) (any, error) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
 		evaltest.Log(ctx, "foo")
 		evaltest.Log(ctx, "bar")
 		return input, nil

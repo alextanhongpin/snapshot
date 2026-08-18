@@ -1,0 +1,12 @@
+evaltest.Test[github.com/alextanhongpin/snapshot/evaltest_test.User·1,*github.com/alextanhongpin/snapshot/evaltest_test.User·1]{
+  Input: evaltest_test.User{
+    ID: 0,
+    Name: "John Appleseed",
+  },
+  Output: &evaltest_test.User{
+    ID: 1,
+    Name: "John Appleseed",
+  },
+  Error: nil,
+  Logs: []interface {}{},
+}

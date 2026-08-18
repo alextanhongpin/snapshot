@@ -3,138 +3,147 @@ package evaltest
 import (
 	"context"
 	"errors"
-	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"testing"
 
-	"github.com/goccy/go-yaml"
-	"github.com/sanity-io/litter"
+	"github.com/alextanhongpin/snapshot/evaltest/pkg/dump"
+	"github.com/expr-lang/expr"
+	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
-type inputDto[T any] struct {
-	Input  T       `json:"input"`
-	Evals  []Eval  `json:"evals"`
-	Groups []Group `json:"groups"`
+var (
+	dmp          = diffmatchpatch.New()
+	defaultCodec = NewYAMLCodec()
+	update       = sync.OnceValue(func() bool {
+		ok, _ := strconv.ParseBool(os.Getenv("EVALTEST_UPDATE"))
+		return ok
+	})
+)
+
+const (
+	configFile = ".evaltest.yaml"
+	rootDir    = "testdata"
+)
+
+type executor[T, V any] = func(*testing.T, context.Context, T) (V, error)
+
+type Eval struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Expr        string `json:"expr"`
 }
 
-func (i *inputDto[T]) hasEvals() bool {
-	if len(i.Evals) > 0 {
-		return true
-	}
-	for _, g := range i.Groups {
-		fmt.Printf("%#v\n", g)
-		if len(g.Evals) > 0 {
-			return true
-		}
-	}
-	return false
+type Config[T any] struct {
+	Name  string `json:"name"`
+	Input T      `json:"input"`
+	Evals []Eval `json:"evals"`
 }
 
-type outputDto struct {
-	Output string `json:"output"`
-	Err    string `json:"error,omitempty"`
-	Logs   []any  `json:"logs,omitempty"`
+func (c *Config[T]) hasEvals() bool {
+	return len(c.Evals) > 0
 }
 
-func Run2[T, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, input T) (V, error)) {
+type Test[T, V any] struct {
+	Input  T     `expr:"input"` // Can use both "input" or "Input"
+	Output V     `expr:"output"`
+	Error  error `expr:"err"`
+	Logs   []any `expr:"logs"`
+}
+
+func Run[T, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, input T) (V, error)) {
 	t.Helper()
-	root := filepath.Join("testdata", t.Name())
-	err := os.MkdirAll(root, 0o755)
+	testDir := filepath.Join(rootDir, t.Name())
+	err := os.MkdirAll(testDir, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(root)
+
+	inputFile := filepath.Join(testDir, configFile)
+	f, err := os.Open(inputFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join("testdata", t.Name(), ".evaltest.yaml")
-	t.Log("config file", configFile)
-	var config Config
-	if exists(configFile) {
-		b, err := os.ReadFile(configFile)
+	defer func() {
+		_ = f.Close()
+	}()
+	dec := defaultCodec.NewDecoder(f)
+
+	var inputs int
+	for {
+		var cfg Config[T]
+		err := dec.Decode(&cfg)
+		if errors.Is(err, io.EOF) {
+			break
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = yaml.Unmarshal(b, &config)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Log("loaded config", configFile)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		dir := filepath.Join("testdata", t.Name(), entry.Name())
-		inputFile := filepath.Join(dir, "input.yaml")
-		outputFile := filepath.Join(dir, "output.yaml")
-		errorFile := filepath.Join(dir, "error.yaml")
-		err = os.Remove(errorFile)
-		if err != nil && !os.IsNotExist(err) {
-			// Handle other errors (e.g., permission denied)
-			t.Fatal(err)
-		}
-		t.Run(entry.Name(), func(t *testing.T) {
-			rawInput, err := os.ReadFile(inputFile)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var input inputDto[T]
-			if err := yaml.Unmarshal(rawInput, &input); err != nil {
-				t.Fatal(err)
-			}
-			err = populateInputGroups(config, &input)
-			if err != nil {
-				t.Fatal(err)
-			}
+		t.Run(cfg.Name, func(t *testing.T) {
 			ctx := t.Context()
 			log := &logger{}
-			output, runErr := fn(t, withLoggerContext(ctx, log), input.Input)
-			var errMsg string
-			if runErr != nil {
-				errMsg = runErr.Error()
-			}
-			o := outputDto{
-				Output: litter.Sdump(output),
-				Err:    errMsg,
+			output, err := fn(t, withLoggerContext(ctx, log), cfg.Input)
+			o := Test[T, V]{
+				Input:  cfg.Input,
+				Output: output,
+				Error:  err,
 				Logs:   log.logs,
 			}
-			rawOutput, err := marshal(o)
+			outputFile := filepath.Join(rootDir, t.Name()+".dump")
+			err = snapshot(outputFile, o)
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = os.WriteFile(outputFile, rawOutput, 0o644)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var failures []Eval
-			for _, eval := range input.Evals {
-				// TODO: Change error to error...
-				if err := eval.Evaluate2(input.Input, output, runErr, o.Logs...); err != nil {
-					t.Fatal(err)
+			for _, eval := range cfg.Evals {
+				if eval.Expr == "" {
+					t.Fatal("empty expr")
 				}
-				if eval.Status == StatusFail {
-					failures = append(failures, eval)
-					t.Errorf("want %s, got %s", eval.Expr, eval.Reason)
-				}
-			}
-			if len(failures) > 0 {
-				b, err := marshal(failures)
+				prog, err := expr.Compile(eval.Expr)
 				if err != nil {
 					t.Fatal(err)
 				}
-				err = os.WriteFile(errorFile, b, 0o644)
+				val, err := expr.Run(prog, o)
 				if err != nil {
 					t.Fatal(err)
 				}
+				pass, ok := val.(bool)
+				if !ok {
+					t.Fatal("eval must return bool")
+				} else if !pass {
+					t.Errorf("evaluating: %s", eval.Expr)
+				}
 			}
-
-			if !input.hasEvals() {
+			if !cfg.hasEvals() {
 				t.Fatal("no evals")
 			}
 		})
+		inputs++
 	}
+	if inputs == 0 {
+		t.Fatal("no inputs")
+	}
+}
+
+func snapshot(file string, v any) error {
+	got := dump.SDump(v)
+	b, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) || update() {
+		return os.WriteFile(file, []byte(got), 0o644)
+	}
+	if err != nil {
+		return err
+	}
+
+	want := string(b)
+	if want != got {
+		diffs := dmp.DiffMain(want, got, false)
+		// Outputs pretty, ANSI-colored string directly to terminal.
+		return errors.New(dmp.DiffPrettyText(diffs))
+	}
+	return nil
 }
 
 func exists(path string) bool {
@@ -146,11 +155,4 @@ func exists(path string) bool {
 		return false
 	}
 	panic(err)
-}
-
-func marshal(v any) ([]byte, error) {
-	return yaml.MarshalWithOptions(v,
-		yaml.IndentSequence(true),
-		yaml.UseLiteralStyleIfMultiline(true),
-	)
 }

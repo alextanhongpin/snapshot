@@ -47,14 +47,14 @@ func (c *Config[T]) hasEvals() bool {
 	return len(c.Evals) > 0
 }
 
-type Test[T, V any] struct {
-	Input  T     `expr:"input"` // Can use both "input" or "Input"
+type T[K, V any] struct {
+	Input  K     `expr:"input"` // Can use both "input" or "Input"
 	Output V     `expr:"output"`
 	Error  error `expr:"err"`
 	Logs   []any `expr:"logs"`
 }
 
-func Run[T, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, input T) (V, error)) {
+func Run[K, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, input K) (V, error)) {
 	t.Helper()
 	testDir := filepath.Join(rootDir, t.Name())
 	err := os.MkdirAll(testDir, 0o755)
@@ -74,7 +74,7 @@ func Run[T, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, inpu
 
 	var inputs int
 	for {
-		var cfg Config[T]
+		var cfg Config[K]
 		err := dec.Decode(&cfg)
 		if errors.Is(err, io.EOF) {
 			break
@@ -84,9 +84,9 @@ func Run[T, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, inpu
 		}
 		t.Run(cfg.Name, func(t *testing.T) {
 			ctx := t.Context()
-			log := &logger{}
+			log := &logger{name: cfg.Name}
 			output, err := fn(t, withLoggerContext(ctx, log), cfg.Input)
-			o := Test[T, V]{
+			o := T[K, V]{
 				Input:  cfg.Input,
 				Output: output,
 				Error:  err,

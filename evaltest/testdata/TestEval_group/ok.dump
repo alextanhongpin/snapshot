@@ -1,4 +1,4 @@
-evaltest.Test[int,int]{
+evaltest.T[int,int]{
   Input: 1,
   Output: 1,
   Error: nil,

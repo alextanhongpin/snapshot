@@ -12,6 +12,10 @@ func Log(ctx context.Context, data any) {
 	loggerValue(ctx).Log(data)
 }
 
+func Name(ctx context.Context) string {
+	return loggerValue(ctx).Name()
+}
+
 func withLoggerContext(ctx context.Context, log *logger) context.Context {
 	if ctx.Value(loggerKey) != nil {
 		panic("cannot nest session")
@@ -30,7 +34,12 @@ func loggerValue(ctx context.Context) *logger {
 }
 
 type logger struct {
+	name string
 	logs []any
+}
+
+func (l *logger) Name() string {
+	return l.name
 }
 
 func (l *logger) Log(data any) {

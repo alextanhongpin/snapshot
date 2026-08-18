@@ -34,6 +34,7 @@ func NewYAMLCodec() *YAMLCodec {
 		},
 		DecodeOptions: []yaml.DecodeOption{
 			yaml.ReferenceDirs(rootDir),
+			yaml.DisallowUnknownField(),
 		},
 	}
 }

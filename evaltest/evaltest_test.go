@@ -9,6 +9,12 @@ import (
 	"github.com/alextanhongpin/snapshot/evaltest"
 )
 
+func TestFilter(t *testing.T) {
+	evaltest.Run(t, func(t *testing.T, ctx context.Context, input string) (string, error) {
+		return input, nil
+	})
+}
+
 func TestEval(t *testing.T) {
 	evaltest.Run(t, func(t *testing.T, ctx context.Context, input int) (int, error) {
 		return input + 1, nil

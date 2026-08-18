@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync"
 	"testing"
@@ -38,9 +39,27 @@ type Eval struct {
 }
 
 type Config[T any] struct {
-	Name  string `json:"name"`
-	Input T      `json:"input"`
-	Evals []Eval `json:"evals"`
+	Name         string     `json:"name"`
+	Description  string     `json:"description"`
+	Input        T          `json:"input"`
+	Evals        []Eval     `json:"evals"`
+	Replacements []*Replace `json:"replacements,omitempty"`
+}
+
+type Replace struct {
+	Pattern     string `json:"pattern"`
+	Replacement string `json:"replacement"`
+	re          *regexp.Regexp
+}
+
+func (r *Replace) Replace(s string) string {
+	if r.re == nil {
+		r.re = regexp.MustCompile(r.Pattern)
+	}
+	if r.re.MatchString(s) {
+		return r.re.ReplaceAllString(s, r.Replacement)
+	}
+	return s
 }
 
 func (c *Config[T]) hasEvals() bool {
@@ -57,12 +76,8 @@ type T[K, V any] struct {
 func Run[K, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, input K) (V, error)) {
 	t.Helper()
 	testDir := filepath.Join(rootDir, t.Name())
-	err := os.MkdirAll(testDir, 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	inputFile := filepath.Join(testDir, configFile)
+	touch(inputFile)
 	f, err := os.Open(inputFile)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +108,11 @@ func Run[K, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, inpu
 				Logs:   log.logs,
 			}
 			outputFile := filepath.Join(rootDir, t.Name()+".dump")
-			err = snapshot(outputFile, o)
+			replacers := make([]replacer, len(cfg.Replacements))
+			for i, r := range cfg.Replacements {
+				replacers[i] = r
+			}
+			err = snapshot(outputFile, o, replacers...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,8 +146,15 @@ func Run[K, V any](t *testing.T, fn func(t *testing.T, ctx context.Context, inpu
 	}
 }
 
-func snapshot(file string, v any) error {
+type replacer interface {
+	Replace(s string) string
+}
+
+func snapshot(file string, v any, replacers ...replacer) error {
 	got := dump.SDump(v)
+	for _, r := range replacers {
+		got = r.Replace(got)
+	}
 	b, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) || update() {
 		return os.WriteFile(file, []byte(got), 0o644)
@@ -146,13 +172,17 @@ func snapshot(file string, v any) error {
 	return nil
 }
 
-func exists(path string) bool {
-	info, err := os.Stat(path)
-	if err == nil {
-		return !info.IsDir()
+func touch(file string) {
+	err := os.MkdirAll(filepath.Dir(file), 0o755)
+	if err != nil {
+		panic(err)
 	}
-	if errors.Is(err, os.ErrNotExist) {
-		return false
+	f, err := os.OpenFile(file, os.O_EXCL|os.O_CREATE, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return
 	}
-	panic(err)
+	if err != nil {
+		panic(err)
+	}
+	_ = f.Close()
 }

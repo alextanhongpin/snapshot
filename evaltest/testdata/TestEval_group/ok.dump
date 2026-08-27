@@ -1,9 +1,0 @@
-evaltest.T[int,int]{
-  Input: 1,
-  Output: 1,
-  Error: nil,
-  Logs: []interface {}{
-    "foo",
-    "bar",
-  },
-}

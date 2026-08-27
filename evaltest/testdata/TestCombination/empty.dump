@@ -1,6 +1,0 @@
-evaltest.T[[][]string,interface {}]{
-  Input: [][]string{},
-  Output: [][]string{},
-  Error: nil,
-  Logs: []interface {}{},
-}

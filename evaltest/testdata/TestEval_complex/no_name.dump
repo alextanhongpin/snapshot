@@ -1,9 +1,0 @@
-evaltest.T[github.com/alextanhongpin/snapshot/evaltest_test.User·1,*github.com/alextanhongpin/snapshot/evaltest_test.User·1]{
-  Input: evaltest_test.User{
-    ID: 0,
-    Name: "",
-  },
-  Output: nil,
-  Error: &errors.errorString{},
-  Logs: []interface {}{},
-}

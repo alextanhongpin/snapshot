@@ -1,6 +1,0 @@
-evaltest.T[string,string]{
-  Input: "{\n  \"hash\": \"foobar\"\n}\n",
-  Output: "{\n  \"hash\": \"foobar\"\n}\n",
-  Error: "some error",
-  Logs: []interface {}{},
-}

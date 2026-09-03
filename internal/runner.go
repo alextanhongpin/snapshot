@@ -40,6 +40,15 @@ func (r *Runner) Err() error {
 	)
 }
 
+func (r *Runner) Struct(v any, options ...Option) error {
+	opts := r.options.with(options...)
+	if err := r.snap(v, opts.with(WithEncoder(new(StructEncoder)))); err != nil {
+		return err
+	}
+
+	return r.visitErr(opts.set)
+}
+
 func (r *Runner) Text(v any, options ...Option) error {
 	opts := r.options.with(options...)
 	if err := r.snap(v, opts.with(WithEncoder(new(TextEncoder)))); err != nil {

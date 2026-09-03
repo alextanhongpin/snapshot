@@ -45,6 +45,14 @@ func (s *S) Text(v any, opts ...Option) {
 	}
 }
 
+func (s *S) Struct(v any, opts ...Option) {
+	if err := s.r.Struct(v, opts...); err != nil {
+		t := s.t
+		t.Helper()
+		t.Fatal(err)
+	}
+}
+
 func (s *S) Snap(v any, opts ...Option) {
 	if err := s.r.Snap(v, opts...); err != nil {
 		t := s.t

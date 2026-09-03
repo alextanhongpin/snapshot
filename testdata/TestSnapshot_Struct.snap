@@ -1,0 +1,13 @@
+Created 2026-09-03 17:51:53
+-- User.struct --
+&snapshot_test.User{
+  ID: "1",
+  Name: "alice",
+  CreatedAt: time.Time{},
+}
+-- User.struct --
+&snapshot_test.User{
+  ID: "2",
+  Name: "bob",
+  CreatedAt: time.Time{},
+}

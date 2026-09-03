@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httputil"
+	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -134,6 +135,21 @@ func (e *ResponseEncoder) Decode(b []byte) (any, error) {
 
 func (e *ResponseEncoder) Kind() string {
 	return "http"
+}
+
+type StructEncoder struct {
+}
+
+func (e *StructEncoder) Encode(v any) ([]byte, error) {
+	return []byte(strings.TrimSpace(SDump(v))), nil
+}
+
+func (e *StructEncoder) Decode(b []byte) (any, error) {
+	return string(bytes.TrimSpace(b)), nil
+}
+
+func (e *StructEncoder) Kind() string {
+	return "struct"
 }
 
 func indentJSON(b []byte) ([]byte, error) {

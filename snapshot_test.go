@@ -274,3 +274,22 @@ func TestSnapshot_WithCustom(t *testing.T) {
 	snap.Snap(1)
 	snap.Snap(false)
 }
+
+func TestSnapshot_Struct(t *testing.T) {
+	type User struct {
+		ID        string
+		Name      string
+		CreatedAt time.Time
+	}
+	snap := snapshot.New(t)
+	snap.Struct(&User{
+		ID:        "1",
+		Name:      "alice",
+		CreatedAt: time.Now(),
+	})
+	snap.Struct(&User{
+		ID:        "2",
+		Name:      "bob",
+		CreatedAt: time.Now(),
+	})
+}

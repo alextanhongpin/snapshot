@@ -3,12 +3,12 @@ Created 2026-09-04 21:52:41
 GET / HTTP/1.1
 Host: example.com
 
-"foofoofoo"
+foofoo
 -- Response.http --
 HTTP/1.1 200 OK
 Connection: close
 Content-Type: text/plain; charset=utf-8
 
-"foofoofoo"
+foofoo
 -- string.json --
 "200 OK"

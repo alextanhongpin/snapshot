@@ -2,10 +2,10 @@ Created 2026-09-04 21:52:41
 -- Request.http --
 POST /tokens?z=last&a=first&limit=10&offset=20 HTTP/1.1
 Host: example.com
-Authorization: Bearer xyz
+Authorization: [REDACTED]
 
 {
-  "id": 787,
+  "id": 433,
   "password": "[REDACTED]"
 }
 -- Response.http --

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -61,28 +62,31 @@ func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 }
 
 type Request struct {
-	r *http.Request
+	r     *http.Request
+	parse func() error
 }
 
 func NewRequest(r *http.Request) *Request {
-	return &Request{
+	req := &Request{
 		r: r,
 	}
+	req.parse = sync.OnceValue(req.parseBody)
+	return req
 }
 
 type requestJSON struct {
 	Request struct {
-		URL     string          `json:"url"`
-		Method  string          `json:"method"`
-		Header  http.Header     `json:"header"`
-		Body    json.RawMessage `json:"body,omitempty"`
-		Query   url.Values      `json:"query"`
-		Trailer http.Header     `json:"trailer"`
+		URL    string `json:"url"`
+		Method string `json:"method"`
+		// NOTE: we use StringSlice because Mask will set a string instead of string slice.
+		Header  map[string]StringSlice `json:"header"`
+		Body    json.RawMessage        `json:"body,omitempty"`
+		Query   url.Values             `json:"query"`
+		Trailer map[string]StringSlice `json:"trailer"`
 	} `json:"request"`
 }
 
-func (req *Request) ParseBody(replacers ...Replacer) error {
-	replacer := Replacers(replacers)
+func (req *Request) parseBody() error {
 	r := req.r
 	if r.Body == nil {
 		return nil
@@ -100,7 +104,6 @@ func (req *Request) ParseBody(replacers ...Replacer) error {
 		return nil
 	}
 	if json.Valid(b) {
-		b = replacer.Replace(b)
 		b, err = indentJSON(b)
 		if err != nil {
 			return err
@@ -121,7 +124,6 @@ func (req *Request) ParseBody(replacers ...Replacer) error {
 		}
 		b = bb.Bytes()
 	}
-	b = replacer.Replace(b)
 	if isBinaryData(b) {
 		b = []byte(hashFileContent(b))
 	}
@@ -134,6 +136,10 @@ func (req *Request) ParseBody(replacers ...Replacer) error {
 }
 
 func (req *Request) MarshalJSON() ([]byte, error) {
+	if err := req.parse(); err != nil {
+		return nil, err
+	}
+
 	r := req.r
 
 	u, err := cloneURL(r.URL)
@@ -159,10 +165,10 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 		}
 	}
 
-	data.Request.Header = r.Header
+	data.Request.Header = toMapStringSlice(r.Header)
 	data.Request.Method = r.Method
 	data.Request.Query = r.URL.Query()
-	data.Request.Trailer = r.Trailer
+	data.Request.Trailer = toMapStringSlice(r.Trailer)
 	u.RawQuery = "" // Remove query string from url.
 	data.Request.URL = u.String()
 	return json.Marshal(data)
@@ -177,6 +183,11 @@ func (req *Request) UnmarshalJSON(b []byte) error {
 	}
 
 	body := data.Request.Body
+	body, err := indentJSON(body)
+	if err != nil {
+		return err
+	}
+
 	if isDoubleQuoted(string(body)) {
 		s, err := strconv.Unquote(string(body))
 		if err != nil {
@@ -186,37 +197,38 @@ func (req *Request) UnmarshalJSON(b []byte) error {
 	}
 
 	r.Body = io.NopCloser(bytes.NewReader(body))
-	r.Header = data.Request.Header
+	r.Header = toHTTPHeader(data.Request.Header)
 	r.RequestURI = r.URL.RequestURI()
-	r.Trailer = data.Request.Trailer
+	r.Trailer = toHTTPHeader(data.Request.Trailer)
 	r.URL.RawQuery = data.Request.Query.Encode()
 
 	return nil
 }
 
 type Response struct {
-	w        *http.Response
-	replacer Replacers
+	w     *http.Response
+	parse func() error
 }
 
 func NewResponse(w *http.Response) *Response {
-	return &Response{
+	res := &Response{
 		w: w,
 	}
+	res.parse = sync.OnceValue(res.parseBody)
+	return res
 }
 
 type responseJSON struct {
 	Response struct {
-		Body       json.RawMessage `json:"body,omitempty"`
-		Header     http.Header     `json:"header"`
-		Status     string          `json:"status"`
-		StatusCode int             `json:"statusCode"`
-		Trailer    http.Header     `json:"trailer"`
+		Body       json.RawMessage        `json:"body,omitempty"`
+		Header     map[string]StringSlice `json:"header"`
+		Status     string                 `json:"status"`
+		StatusCode int                    `json:"statusCode"`
+		Trailer    map[string]StringSlice `json:"trailer"`
 	} `json:"response"`
 }
 
-func (res *Response) ParseBody(replacers ...Replacer) error {
-	replacer := Replacers(replacers)
+func (res *Response) parseBody() error {
 	w := res.w
 	if w.Body == nil {
 		return nil
@@ -230,7 +242,6 @@ func (res *Response) ParseBody(replacers ...Replacer) error {
 		return nil
 	}
 
-	b = replacer.Replace(b)
 	if json.Valid(b) {
 		b, err := indentJSON(b)
 		if err != nil {
@@ -255,6 +266,9 @@ func (res *Response) ParseBody(replacers ...Replacer) error {
 }
 
 func (res *Response) MarshalJSON() ([]byte, error) {
+	if err := res.parse(); err != nil {
+		return nil, err
+	}
 	w := res.w
 
 	var data responseJSON
@@ -267,6 +281,10 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 		_ = w.Body.Close()
 
 		if json.Valid(b) {
+			b, err = indentJSON(b)
+			if err != nil {
+				return nil, err
+			}
 			data.Response.Body = b
 		} else {
 			// Normal html, image, csv etc will have issue unmarshaling as json.
@@ -274,10 +292,10 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 		}
 	}
 
-	data.Response.Header = w.Header
+	data.Response.Header = toMapStringSlice(w.Header)
 	data.Response.Status = w.Status
 	data.Response.StatusCode = w.StatusCode
-	data.Response.Trailer = w.Trailer
+	data.Response.Trailer = toMapStringSlice(w.Trailer)
 	b, err := json.Marshal(data)
 	if err != nil {
 		return nil, err
@@ -294,6 +312,10 @@ func (r *Response) UnmarshalJSON(b []byte) error {
 	}
 
 	body := data.Response.Body
+	body, err := indentJSON(body)
+	if err != nil {
+		return err
+	}
 	if isDoubleQuoted(string(body)) {
 		s, err := strconv.Unquote(string(body))
 		if err != nil {
@@ -303,8 +325,8 @@ func (r *Response) UnmarshalJSON(b []byte) error {
 	}
 
 	w.Body = io.NopCloser(bytes.NewBuffer(body))
-	w.Header = data.Response.Header
-	w.Trailer = data.Response.Trailer
+	w.Header = toHTTPHeader(data.Response.Header)
+	w.Trailer = toHTTPHeader(data.Response.Trailer)
 	return nil
 }
 
@@ -450,4 +472,48 @@ func isAsciiPrintable(data []byte) bool {
 		}
 	}
 	return true // All bytes are printable ASCII or common control chars
+}
+
+// StringSlice is a custom type that handles flexible JSON unmarshaling.
+type StringSlice []string
+
+// UnmarshalJSON handles parsing JSON data that is either a "string" or ["a", "b"].
+func (ss *StringSlice) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+
+	// Check if the JSON value starts with a string quote
+	if data[0] == '"' {
+		var s string
+		if err := json.Unmarshal(data, &s); err != nil {
+			return err
+		}
+		*ss = []string{s}
+		return nil
+	}
+
+	// Otherwise, fallback to unmarshaling as a standard string slice
+	var slice []string
+	if err := json.Unmarshal(data, &slice); err != nil {
+		return err
+	}
+	*ss = slice
+	return nil
+}
+
+func toMapStringSlice(h http.Header) map[string]StringSlice {
+	m := make(map[string]StringSlice)
+	for k, v := range h {
+		m[k] = StringSlice(v)
+	}
+	return m
+}
+
+func toHTTPHeader(m map[string]StringSlice) http.Header {
+	h := make(http.Header)
+	for k, v := range m {
+		h[k] = v
+	}
+	return h
 }

@@ -3,6 +3,7 @@ package v2
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httputil"
@@ -27,7 +28,14 @@ func (c *RequestCodec) Encode(v any) ([]byte, error) {
 		return nil, fmt.Errorf("RequestCodec.FormatError: invalid type %T", v)
 	}
 
-	err := r.ParseBody(c)
+	b, err := json.Marshal(r)
+	if err != nil {
+		return nil, err
+	}
+
+	b = c.Replace(b)
+
+	err = json.Unmarshal(b, &r)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +74,20 @@ func (c *ResponseCodec) Encode(v any) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("ResponseCodec.FormatError: invalid type %T", v)
 	}
-	err := r.ParseBody(c)
+
+	b, err := json.Marshal(r)
 	if err != nil {
 		return nil, err
 	}
 
-	b, err := httputil.DumpResponse(r.w, true)
+	b = c.Replace(b)
+
+	err = json.Unmarshal(b, &r)
+	if err != nil {
+		return nil, err
+	}
+
+	b, err = httputil.DumpResponse(r.w, true)
 	if err != nil {
 		return nil, fmt.Errorf("ResponseCodec.FormatError/httputil.DumpResponse: %w", err)
 	}

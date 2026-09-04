@@ -25,11 +25,15 @@ var (
 )
 
 type Request struct {
-	r *http.Request
+	r        *http.Request
+	replacer Replacers
 }
 
-func NewRequest(r *http.Request) (*Request, error) {
-	req := &Request{r: r}
+func NewRequest(r *http.Request, replacers ...Replacer) (*Request, error) {
+	req := &Request{
+		r:        r,
+		replacer: Replacers(replacers),
+	}
 	err := req.Pretty()
 	if err != nil {
 		return nil, err
@@ -70,6 +74,9 @@ func (req *Request) Pretty() error {
 		if err != nil {
 			return err
 		}
+
+		b = req.replacer.Replace(b)
+
 		r.Body = io.NopCloser(bytes.NewBuffer(b))
 		if r.Header.Get("Content-Length") != "" {
 			r.Header.Set("Content-Length", strconv.Itoa(len(b)))
@@ -157,11 +164,15 @@ func (req *Request) UnmarshalJSON(b []byte) error {
 }
 
 type Response struct {
-	w *http.Response
+	w        *http.Response
+	replacer Replacers
 }
 
-func NewResponse(w *http.Response) (*Response, error) {
-	res := &Response{w}
+func NewResponse(w *http.Response, replacers ...Replacer) (*Response, error) {
+	res := &Response{
+		w:        w,
+		replacer: Replacers(replacers),
+	}
 	err := res.Pretty()
 	if err != nil {
 		return nil, err
@@ -198,6 +209,8 @@ func (res *Response) Pretty() error {
 		if err != nil {
 			return err
 		}
+		b = res.replacer.Replace(b)
+
 		w.Body = io.NopCloser(bytes.NewBuffer(b))
 
 		if w.Header.Get("Content-Length") != "" {

@@ -93,11 +93,11 @@ func (t *TestRunner) HTTP(next http.Handler) http.Handler {
 			return err
 		}
 
-		req, err := NewRequest(r)
+		req, err := NewRequest(r, t.r.Replacer)
 		if err != nil {
 			return err
 		}
-		res, err := NewResponse(w)
+		res, err := NewResponse(w, t.r.Replacer)
 		if err != nil {
 			return err
 		}

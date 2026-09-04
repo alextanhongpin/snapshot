@@ -59,16 +59,6 @@ func (r *Runner) Archive() *txtar.Archive {
 	}
 }
 
-func (r *Runner) RunFunc(name string, fn func() (any, error), codec Codec) func() error {
-	return func() error {
-		v, err := fn()
-		if err != nil {
-			return err
-		}
-		return r.Run(name, v, codec)
-	}
-}
-
 func (r *Runner) Run(name string, v any, codec Codec) error {
 	b, err := codec.Encode(v)
 	if err != nil {

@@ -37,17 +37,7 @@ func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
 	w, err := rt.rt.RoundTrip(r)
 	r.Body = io.NopCloser(bytes.NewReader(b))
 
-	req, err := NewRequest(r, rt.tr.r.Replacer)
-	if err != nil {
-		return nil, err
-	}
-	res, err := NewResponse(w, rt.tr.r.Replacer)
-	if err != nil {
-		return nil, err
-	}
-	// Dump the response.
-	rt.tr.Codec(req, NewRequestCodec())
-	rt.tr.Codec(res, NewResponseCodec())
+	rt.tr.API(w, r)
 
 	return w, err
 }

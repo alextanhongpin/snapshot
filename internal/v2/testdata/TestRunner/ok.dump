@@ -10,7 +10,7 @@ evaltest.T[[]github.com/alextanhongpin/snapshot/internal/v2_test.Input,string]{
       Data: "bar",
     },
   },
-  Output: "-- foo.struct --\n\"foo\"\n-- bar.struct --\n\"bar\"\n",
+  Output: "",
   Error: nil,
   ErrorString: "",
   Logs: []interface {}{

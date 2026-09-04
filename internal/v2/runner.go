@@ -7,11 +7,7 @@ import (
 )
 
 type Appender[T any] interface {
-	Append(T) bool
-	Next() (T, bool)
-	All() []T
-	Dirty() bool
-	Valid() bool
+	Append(curr T, cmp func(prev, curr T) error) error
 }
 
 type Codec interface {
@@ -33,12 +29,12 @@ type Transformer interface {
 }
 
 type Runner struct {
-	*Config
+	cfg *Config
 }
 
 func DefaultConfig() *Config {
 	return &Config{
-		Appender: NewLog[txtar.File](),
+		Appender: NewLog(),
 		Comparer: NewDiffComparer(nil),
 	}
 
@@ -49,49 +45,52 @@ func NewRunner(opts ...Option) *Runner {
 		opt(cfg)
 	}
 	return &Runner{
-		Config: cfg,
-	}
-}
-
-func (r *Runner) Archive() *txtar.Archive {
-	return &txtar.Archive{
-		Files: r.Appender.All(),
+		cfg: cfg,
 	}
 }
 
 func (r *Runner) Run(name string, v any, codec Codec) error {
-	b, err := codec.Encode(v)
+	b, err := r.encode(v, codec)
 	if err != nil {
-		return fmt.Errorf("encoding: %w", err)
+		return err
 	}
-	curr := r.Replacer.Replace(b)
+	curr := txtar.File{
+		Name: fmt.Sprintf("%s.%s", name, codec.Kind()),
+		Data: b,
+	}
 
-	if prev, ok := r.Appender.Next(); ok {
-		got, err := codec.Decode(curr)
+	return r.cfg.Appender.Append(curr, func(prev, curr txtar.File) error {
+		want, err := r.decode(prev.Data, codec)
 		if err != nil {
-			return fmt.Errorf("decoding curr: %w", err)
+			return err
 		}
-		got, err = r.Transformer.Transform(got)
+		got, err := r.decode(curr.Data, codec)
 		if err != nil {
-			return fmt.Errorf("transforming curr: %w", err)
+			return err
 		}
-		want, err := codec.Decode(prev.Data)
-		if err != nil {
-			return fmt.Errorf("decoding prev: %w", err)
-		}
-		want, err = r.Transformer.Transform(want)
-		if err != nil {
-			return fmt.Errorf("transforming prev: %w", err)
-		}
-		if err := r.Comparer.Compare(want, got); err != nil {
+		if err := r.cfg.Comparer.Compare(want, got); err != nil {
 			return fmt.Errorf("comparing: %w", err)
 		}
 		return nil
-	}
-	r.Appender.Append(txtar.File{
-		Name: name + "." + codec.Kind(),
-		Data: curr,
 	})
+}
 
-	return nil
+func (r *Runner) encode(v any, codec Codec) ([]byte, error) {
+	b, err := codec.Encode(v)
+	if err != nil {
+		return nil, fmt.Errorf("encoding: %w", err)
+	}
+	return r.cfg.Replacer.Replace(b), nil
+}
+
+func (r *Runner) decode(b []byte, codec Codec) (any, error) {
+	got, err := codec.Decode(b)
+	if err != nil {
+		return nil, fmt.Errorf("decoding curr: %w", err)
+	}
+	got, err = r.cfg.Transformer.Transform(got)
+	if err != nil {
+		return nil, fmt.Errorf("transforming curr: %w", err)
+	}
+	return got, nil
 }

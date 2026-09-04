@@ -28,3 +28,9 @@ func WithRegexpReplacer(pattern, replacement string) Option {
 		c.Replacer = append(c.Replacer, NewRegexpReplacer(pattern, replacement))
 	}
 }
+
+func WithAppender(appender Appender[txtar.File]) Option {
+	return func(c *Config) {
+		c.Appender = appender
+	}
+}

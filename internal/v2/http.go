@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -23,6 +25,40 @@ var (
 	_ json.Marshaler   = (*Response)(nil)
 	_ json.Unmarshaler = (*Response)(nil)
 )
+
+func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
+	fn := func(rw http.ResponseWriter, r *http.Request) error {
+		br, _, err := ReadRequestBody(r)
+		if err != nil {
+			return err
+		}
+
+		next.ServeHTTP(rw, r)
+
+		// Reset body.
+		_, _ = br.Seek(0, io.SeekStart)
+
+		rr, ok := rw.(*httptest.ResponseRecorder)
+		if !ok {
+			return errors.New("not *httptest.ResponseRecorder")
+		}
+		w := rr.Result()
+
+		_, err = ReadResponseBody(w)
+		if err != nil {
+			return err
+		}
+
+		tr.API(w, r)
+		return nil
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := fn(w, r); err != nil {
+			tr.t.Fatal(err)
+		}
+	})
+}
 
 type Request struct {
 	r        *http.Request

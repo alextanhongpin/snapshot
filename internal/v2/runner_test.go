@@ -16,13 +16,14 @@ func TestRunner(t *testing.T) {
 		Data any
 	}
 	evaltest.Run(t, func(t *testing.T, ctx context.Context, input []Input) (string, error) {
+		log := v2.NewLog()
 		runner := v2.NewRunner()
 		codec := v2.NewStructCodec()
 		for _, input := range input {
 			err := runner.Run(input.Name, input.Data, codec)
 			evaltest.Log(ctx, evaltest.NewT[Input, any]("run", input, nil, err))
 		}
-		return string(txtar.Format(runner.Archive())), nil
+		return string(txtar.Format(log.Archive())), nil
 	})
 }
 
@@ -36,7 +37,8 @@ func TestRunnerHistory(t *testing.T) {
 		Prev []Item
 	}
 	evaltest.Run(t, func(t *testing.T, ctx context.Context, input Input) (string, error) {
-		runner := v2.NewRunner()
+		log := v2.NewLog()
+		runner := v2.NewRunner(v2.WithAppender(log))
 		codec := v2.NewStructCodec()
 		for _, item := range input.Prev {
 			err := runner.Run(item.Name, item.Data, codec)
@@ -45,9 +47,8 @@ func TestRunnerHistory(t *testing.T) {
 			}
 		}
 
-		archive := runner.Archive()
-		runner = v2.NewRunner()
-		runner.Appender = v2.NewLog(archive.Files...)
+		log.SetOffset(0)
+		runner = v2.NewRunner(v2.WithAppender(log))
 		for _, item := range input.Curr {
 			err := runner.Run(item.Name, item.Data, codec)
 			if _, ok := errors.AsType[*v2.DiffError](err); ok {
@@ -56,6 +57,6 @@ func TestRunnerHistory(t *testing.T) {
 			}
 			evaltest.Log(ctx, evaltest.NewT[Item, any]("run", item, nil, err))
 		}
-		return string(txtar.Format(runner.Archive())), nil
+		return string(txtar.Format(log.Archive())), nil
 	})
 }

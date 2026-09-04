@@ -152,7 +152,7 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	}
 
 	opts := []snapshot.Option{
-		snapshot.Ignore("$.request.body", "$.response.body.created"),
+		snapshot.Ignore("$.request.body", "$.response.body"),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))

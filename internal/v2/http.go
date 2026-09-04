@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -27,8 +28,13 @@ type Request struct {
 	r *http.Request
 }
 
-func NewRequest(r *http.Request) *Request {
-	return &Request{r: r}
+func NewRequest(r *http.Request) (*Request, error) {
+	req := &Request{r: r}
+	err := req.Pretty()
+	if err != nil {
+		return nil, err
+	}
+	return req, nil
 }
 
 type requestJSON struct {
@@ -42,12 +48,59 @@ type requestJSON struct {
 	} `json:"request"`
 }
 
+func (req *Request) Pretty() error {
+	r := req.r
+	if r.Body == nil {
+		return nil
+	}
+
+	br, b, err := ReadRequestBody(r)
+	if err != nil {
+		return err
+	}
+
+	r.ParseMultipartForm(math.MaxInt64)
+	br.Seek(0, io.SeekStart)
+
+	if len(b) == 0 {
+		return nil
+	}
+	if json.Valid(b) {
+		b, err = indentJSON(b)
+		if err != nil {
+			return err
+		}
+		r.Body = io.NopCloser(bytes.NewBuffer(b))
+		if r.Header.Get("Content-Length") != "" {
+			r.Header.Set("Content-Length", strconv.Itoa(len(b)))
+		}
+		return nil
+	}
+	if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
+		bb := new(bytes.Buffer)
+		err = convertMultipartFormToWriter(r, bb)
+		if err != nil {
+			return err
+		}
+		b = bb.Bytes()
+	}
+	if isBinaryData(b) {
+		b = []byte(hashFileContent(b))
+	}
+	// E.g. form, html, text...
+	r.Body = io.NopCloser(bytes.NewBuffer(b))
+	if r.Header.Get("Content-Length") != "" {
+		r.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	}
+	return nil
+}
+
 func (req *Request) MarshalJSON() ([]byte, error) {
 	r := req.r
 
 	u, err := cloneURL(r.URL)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
 	var data requestJSON
@@ -57,28 +110,14 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 			return nil, err
 		}
 
-		// TODO: Don't hardcode.
-		r.ParseMultipartForm(100 << 20) // 100 MB
+		r.ParseMultipartForm(math.MaxInt64)
 		br.Seek(0, io.SeekStart)
 
-		if len(b) > 0 {
-			if json.Valid(b) {
-				data.Request.Body = b
-			} else {
-				if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
-					bb := new(bytes.Buffer)
-					err = convertMultipartFormToWriter(r, bb)
-					if err != nil {
-						return nil, err
-					}
-					b = bb.Bytes()
-				}
-				if isBinaryData(b) {
-					b = []byte(hashFileContent(b))
-				}
-				// E.g. form, html, text...
-				data.Request.Body = json.RawMessage(strconv.Quote(string(b)))
-			}
+		if json.Valid(b) {
+			data.Request.Body = b
+		} else {
+			// Normal html, image, csv etc will have issue unmarshaling as json.
+			data.Request.Body = json.RawMessage([]byte(strconv.Quote(string(b))))
 		}
 	}
 
@@ -99,22 +138,17 @@ func (req *Request) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	body, err := indentJSON(data.Request.Body)
-	if err != nil {
-		return err
-	}
-
+	body := data.Request.Body
 	if isDoubleQuoted(string(body)) {
 		s, err := strconv.Unquote(string(body))
 		if err != nil {
 			return err
 		}
-		body = json.RawMessage(s)
+		body = []byte(s)
 	}
 
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.Header = data.Request.Header
-	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	r.RequestURI = r.URL.RequestURI()
 	r.Trailer = data.Request.Trailer
 	r.URL.RawQuery = data.Request.Query.Encode()
@@ -126,8 +160,13 @@ type Response struct {
 	w *http.Response
 }
 
-func NewResponse(w *http.Response) *Response {
-	return &Response{w}
+func NewResponse(w *http.Response) (*Response, error) {
+	res := &Response{w}
+	err := res.Pretty()
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 type responseJSON struct {
@@ -138,6 +177,42 @@ type responseJSON struct {
 		StatusCode int             `json:"statusCode"`
 		Trailer    http.Header     `json:"trailer"`
 	} `json:"response"`
+}
+
+func (res *Response) Pretty() error {
+	w := res.w
+	if w.Body == nil {
+		return nil
+	}
+	b, err := io.ReadAll(w.Body)
+	if err != nil {
+		return err
+	}
+	_ = w.Body.Close()
+	if len(b) == 0 {
+		return nil
+	}
+
+	if json.Valid(b) {
+		b, err := indentJSON(b)
+		if err != nil {
+			return err
+		}
+		w.Body = io.NopCloser(bytes.NewBuffer(b))
+
+		if w.Header.Get("Content-Length") != "" {
+			w.Header.Set("Content-Length", strconv.Itoa(len(b)))
+		}
+		return nil
+	}
+	if isBinaryData(b) {
+		b = []byte(hashFileContent(b))
+	}
+	w.Body = io.NopCloser(bytes.NewBuffer(b))
+	if w.Header.Get("Content-Length") != "" {
+		w.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	}
+	return nil
 }
 
 func (res *Response) MarshalJSON() ([]byte, error) {
@@ -152,16 +227,11 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 		}
 		_ = w.Body.Close()
 
-		if len(b) > 0 {
-			if json.Valid(b) {
-				data.Response.Body = b
-			} else {
-				if isBinaryData(b) {
-					b = []byte(hashFileContent(b))
-				}
-				// E.g. text, html...
-				data.Response.Body = json.RawMessage(strconv.Quote(string(b)))
-			}
+		if json.Valid(b) {
+			data.Response.Body = b
+		} else {
+			// Normal html, image, csv etc will have issue unmarshaling as json.
+			data.Response.Body = json.RawMessage([]byte(strconv.Quote(string(b))))
 		}
 	}
 
@@ -184,21 +254,17 @@ func (r *Response) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	body, err := indentJSON(data.Response.Body)
-	if err != nil {
-		return err
-	}
-
+	body := data.Response.Body
 	if isDoubleQuoted(string(body)) {
 		s, err := strconv.Unquote(string(body))
 		if err != nil {
 			return err
 		}
-		body = json.RawMessage(s)
+		body = []byte(s)
 	}
-	w.Body = io.NopCloser(bytes.NewReader(body))
+
+	w.Body = io.NopCloser(bytes.NewBuffer(body))
 	w.Header = data.Response.Header
-	w.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	w.Trailer = data.Response.Trailer
 	return nil
 }

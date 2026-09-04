@@ -39,9 +39,11 @@ func (e *RequestCodec) Decode(b []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Exclude content-length since the value could be dynamic.
-	r.Header.Del("Content-Length")
-	return asAny(NewRequest(r))
+	req, err := NewRequest(r)
+	if err != nil {
+		return nil, err
+	}
+	return asAny(req)
 }
 
 type ResponseCodec struct {
@@ -71,7 +73,11 @@ func (e *ResponseCodec) Decode(b []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return asAny(NewResponse(r))
+	res, err := NewResponse(r)
+	if err != nil {
+		return nil, err
+	}
+	return asAny(res)
 }
 
 func (e *ResponseCodec) Kind() string {

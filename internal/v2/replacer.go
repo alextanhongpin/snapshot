@@ -42,7 +42,7 @@ func (ms Mask) Replace(b []byte) []byte {
 		return b
 	}
 	ReplacePaths(a, "*REDACTED*", ms...)
-	b, err = json.Marshal(a)
+	b, err = json.MarshalIndent(a, "", "  ")
 	if err != nil {
 		panic(err)
 	}

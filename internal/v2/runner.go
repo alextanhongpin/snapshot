@@ -1,6 +1,8 @@
 package v2
 
 import (
+	"fmt"
+
 	"golang.org/x/tools/txtar"
 )
 
@@ -70,29 +72,29 @@ func (r *Runner) RunFunc(name string, fn func() (any, error), codec Codec) func(
 func (r *Runner) Run(name string, v any, codec Codec) error {
 	b, err := codec.Encode(v)
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding: %w", err)
 	}
 	curr := r.Replacer.Replace(b)
 
 	if prev, ok := r.Appender.Next(); ok {
 		got, err := codec.Decode(curr)
 		if err != nil {
-			return err
+			return fmt.Errorf("decoding curr: %w", err)
 		}
 		got, err = r.Transformer.Transform(got)
 		if err != nil {
-			return err
+			return fmt.Errorf("transforming curr: %w", err)
 		}
 		want, err := codec.Decode(prev.Data)
 		if err != nil {
-			return err
+			return fmt.Errorf("decoding prev: %w", err)
 		}
 		want, err = r.Transformer.Transform(want)
 		if err != nil {
-			return err
+			return fmt.Errorf("transforming prev: %w", err)
 		}
 		if err := r.Comparer.Compare(want, got); err != nil {
-			return err
+			return fmt.Errorf("comparing: %w", err)
 		}
 		return nil
 	}

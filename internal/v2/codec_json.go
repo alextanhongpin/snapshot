@@ -14,7 +14,7 @@ func NewJSONCodec() *JSONCodec {
 }
 
 func (e *JSONCodec) Encode(v any) ([]byte, error) {
-	return json.MarshalIndent(v, "", " ")
+	return json.MarshalIndent(v, "", "  ")
 }
 
 func (e *JSONCodec) Decode(b []byte) (any, error) {

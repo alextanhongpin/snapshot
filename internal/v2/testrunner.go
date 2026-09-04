@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/tools/txtar"
 )
@@ -32,6 +33,7 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 			t.Fatal(err)
 		}
 		archive = new(txtar.Archive)
+		archive.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
 	}
 
 	runner := NewRunner(opts...)
@@ -91,14 +93,20 @@ func (t *TestRunner) HTTP(next http.Handler) http.Handler {
 			return err
 		}
 
-		t.t.Helper()
-		t.Codec(NewRequest(r), NewRequestCodec())
-		t.Codec(NewResponse(w), NewResponseCodec())
+		req, err := NewRequest(r)
+		if err != nil {
+			return err
+		}
+		res, err := NewResponse(w)
+		if err != nil {
+			return err
+		}
+		t.Codec(req, NewRequestCodec())
+		t.Codec(res, NewResponseCodec())
 		return nil
 	}
 
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		t.t.Helper()
 		err := fn(rw, r)
 		if err != nil {
 			t.t.Fatal(err)
@@ -125,7 +133,6 @@ func (t *TestRunner) Struct(v any) {
 func (t *TestRunner) Codec(v any, codec Codec) {
 	err := t.r.Run(getTypeName(v), v, codec)
 	if err != nil {
-		t.t.Helper()
 		t.t.Error(err)
 	}
 }

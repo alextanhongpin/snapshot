@@ -1,8 +1,9 @@
+Created 2026-09-04 16:09:35
 -- Request.http --
 POST /upload HTTP/1.1
-Content-Type: multipart/form-data; boundary=741c0f43781afb133d731b3712757aa1ed39fcc51c697e112f02861e0abd
+Content-Type: multipart/form-data; boundary=snapshot-static-boundary
 
---741c0f43781afb133d731b3712757aa1ed39fcc51c697e112f02861e0abd
+--snapshot-static-boundary
 Content-Disposition: form-data; name="file"; filename="users.csv"
 Content-Type: application/octet-stream
 
@@ -10,7 +11,9 @@ UserID,FullName,Email
 1,Jack,jack@test.com
 2,Jill,jill@test.com
 
---741c0f43781afb133d731b3712757aa1ed39fcc51c697e112f02861e0abd--
+--snapshot-static-boundary--
+
+--snapshot-static-boundary--
 -- Response.http --
 HTTP/1.1 200 OK
 Connection: close

@@ -102,7 +102,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
+	s := snapshot.New(t, snapshot.Mask("$.friends.password"))
 	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -126,7 +126,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Ignore("$.friends[].id"))
+	s := snapshot.New(t, snapshot.Ignore("$.friends.id"))
 	s.JSON(&User{
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
@@ -152,8 +152,7 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	}
 
 	opts := []snapshot.Option{
-		snapshot.Output(t.Output()),
-		snapshot.Ignore("$.request.body", "$.response.body"),
+		snapshot.Ignore("$.request.body", "$.response.body.created"),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -209,12 +208,10 @@ func TestSnapshot_HTTP(t *testing.T) {
 
 	opts := []snapshot.Option{
 		snapshot.Ignore("id", "created"),
-		snapshot.Mask("password", "token", "$.request.header.Authorization[]"),
-		snapshot.Output(t.Output()),
-		snapshot.ArtifactDir(t.ArtifactDir()),
+		snapshot.Mask("password", "token", "$.request.header.Authorization"),
 	}
 	snap := snapshot.New(t, opts...)
-	hf := snap.HTTPFunc(h)
+	hf := snap.HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)
 
 	w := wr.Result()
@@ -226,32 +223,6 @@ func TestSnapshot_HTTP(t *testing.T) {
 	t.Log(w.Status)
 
 	snap.JSON(w.Status)
-}
-
-func TestSnapshot_WithRegistry(t *testing.T) {
-	type Foo struct {
-		Foo string
-		Bar string
-	}
-	type Bar struct {
-		Foo string
-		Bar string
-	}
-
-	reg := snapshot.NewRegistry()
-	reg.Add(Foo{}, snapshot.Mask("foo"))
-	reg.Add(Bar{}, snapshot.Mask("bar"))
-	foo := Foo{"Foo", "Foo"}
-	bar := Bar{"Bar", "Bar"}
-	foop := &Foo{"Foo", "Foo"}
-
-	snap := snapshot.New(t,
-		snapshot.Registry(reg),
-		snapshot.Output(t.Output()),
-	)
-	snap.JSON(foo)
-	snap.JSON(bar)
-	snap.JSON(foop)
 }
 
 type custom struct{}
@@ -269,10 +240,10 @@ func (c *custom) Encode(v any) ([]byte, error) {
 }
 
 func TestSnapshot_WithCustom(t *testing.T) {
-	snap := snapshot.New(t, snapshot.Encoder(&custom{}))
-	snap.Snap("foo")
-	snap.Snap(1)
-	snap.Snap(false)
+	snap := snapshot.New(t)
+	snap.Codec("foo", &custom{})
+	snap.Codec(1, &custom{})
+	snap.Codec(false, &custom{})
 }
 
 func TestSnapshot_Struct(t *testing.T) {

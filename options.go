@@ -4,37 +4,21 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/alextanhongpin/snapshot/internal"
+	v2 "github.com/alextanhongpin/snapshot/internal/v2"
 )
 
 var (
-	NewComparer = internal.NewComparer
-	NewFilter   = internal.NewFilter
-	NewMasker   = internal.NewMasker
-	NewRegistry = internal.NewRegistry
-
-	ArtifactDir = internal.WithArtifactDir
-	Color       = internal.WithColor
-	Comparer    = internal.WithComparer
-	Encoder     = internal.WithEncoder
-	Filter      = internal.WithFilter
-	Ignore      = internal.WithIgnore
-	Mask        = internal.WithMask
-	MaskValue   = internal.WithMaskValue
-	Name        = internal.WithName
-	Namef       = internal.WithNamef
-	Output      = internal.WithOutput
-	OutputDir   = internal.WithOutputDir
-	OutputFile  = internal.WithOutputFile
-	Registry    = internal.WithRegistry
-	Update      = internal.WithUpdate
+	// TODO: Rename
+	Filter = v2.WithRegexpReplacer
+	Ignore = v2.WithIgnore
+	Mask   = v2.WithMask
 )
 
-type Option = internal.Option
+type Option = v2.Option
 
-type DiffError = internal.DiffError
+type DiffError = v2.DiffError
 
-type DBTX = internal.DBTX
+type DBTX = v2.DBTX
 
 func RoundTrip(t *testing.T, rt http.RoundTripper, opts ...Option) http.RoundTripper {
 	return New(t, opts...).RoundTrip(rt)
@@ -42,8 +26,4 @@ func RoundTrip(t *testing.T, rt http.RoundTripper, opts ...Option) http.RoundTri
 
 func HTTP(t *testing.T, next http.Handler, opts ...Option) http.Handler {
 	return New(t, opts...).HTTP(next)
-}
-
-func HTTPFunc(t *testing.T, next http.HandlerFunc, opts ...Option) http.Handler {
-	return New(t, opts...).HTTPFunc(next)
 }

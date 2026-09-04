@@ -1,15 +1,2 @@
-Created 2026-02-20 15:24:26
 -- User.json --
-{
-  "password": "[REDACTED]",
-  "friends": [
-    {
-      "password": "[REDACTED]",
-      "friends": null
-    },
-    {
-      "password": "[REDACTED]",
-      "friends": null
-    }
-  ]
-}
+{"friends":[{"friends":null,"password":"*REDACTED*"},{"friends":null,"password":"*REDACTED*"}],"password":"*REDACTED*"}

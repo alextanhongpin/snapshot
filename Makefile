@@ -1,0 +1,2 @@
+run:
+	gotest -v -failfast

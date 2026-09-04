@@ -96,8 +96,8 @@ func (s *HTTPSuite) call(h http.HandlerFunc, r *http.Request) {
 
 	wr := httptest.NewRecorder()
 
-	snap := snapshot.New(t)
-	hf := snap.HTTPFunc(h)
+	snap := snapshot.New(t, snapshot.Ignore("$.request.header.Content-Type", "Date"))
+	hf := snap.HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)
 
 	w := wr.Result()
@@ -244,8 +244,4 @@ func csvUploadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fmt.Fprintf(w, "Successfully Uploaded File\n")
-}
-
-func newCSV() {
-
 }

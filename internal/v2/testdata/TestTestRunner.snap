@@ -1,0 +1,8 @@
+-- Data.json --
+{
+ "Name": "TestTestRunner"
+}
+-- Data.struct --
+&v2_test.Data{
+  Name: "TestTestRunner",
+}

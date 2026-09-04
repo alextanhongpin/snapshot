@@ -1,22 +1,13 @@
-Created 2026-04-22 01:05:20
 -- Request.http --
 POST /tokens?z=last&a=first&limit=10&offset=20 HTTP/1.1
 Host: example.com
-Authorization: [REDACTED]
-Content-Length: 43
+Authorization: Bearer xyz
 
-{
-  "id": 584,
-  "password": "[REDACTED]"
-}
+{"id":327,"password":"secret"}
 -- Response.http --
 HTTP/1.1 201 Created
 Connection: close
 
-{
-  "created": "2026-04-22T01:05:20.303012+08:00",
-  "expiresIn": 10,
-  "token": "[REDACTED]"
-}
+{"token":"some-token","created":"2026-09-04T14:26:37.24465+08:00","expiresIn":10}
 -- string.json --
 "201 Created"

@@ -1,0 +1,33 @@
+name: ok
+description: history matches with current
+input:
+  prev:
+    - name: foo
+      data: foo
+    - name: bar
+      data: bar
+  curr:
+    - name: foo
+      data: foo
+    - name: bar
+      data: bar
+evals:
+  - name: no error
+    expr: err == nil
+---
+name: mismatch
+description: the second log conflict
+input:
+  prev:
+    - name: foo
+      data: foo
+    - name: bar
+      data: bar
+  curr:
+    - name: foo
+      data: foo
+    - name: bar
+      data: not bar
+evals:
+  - name: mismatch
+    expr: logs[-1].ErrorString == "conflict"

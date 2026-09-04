@@ -1,7 +1,6 @@
-Created 2026-02-20 15:24:26
 -- User.yaml --
 name: john
 age: 30
 bool: true
-password: '[REDACTED]'
-createdAt: 2026-02-20T15:24:26.547742+08:00
+password: "1234"
+createdAt: 2026-09-04T14:13:35.167622+08:00

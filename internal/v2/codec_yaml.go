@@ -1,26 +1,55 @@
 package v2
 
-import "go.yaml.in/yaml/v4"
+import (
+	"encoding/json"
+
+	"github.com/goccy/go-yaml"
+)
 
 var _ Codec = (*YAMLCodec)(nil)
 
 type YAMLCodec struct {
+	BaseCodec
 }
 
-func NewYAMLCodec() *YAMLCodec {
-	return new(YAMLCodec)
+func NewYAMLCodec(base BaseCodec) *YAMLCodec {
+	return &YAMLCodec{
+		BaseCodec: base,
+	}
 }
 
-func (e *YAMLCodec) Encode(v any) ([]byte, error) {
-	return yaml.Marshal(v)
+func (c *YAMLCodec) Encode(v any) ([]byte, error) {
+	b, err := yaml.MarshalWithOptions(v, yaml.UseJSONMarshaler())
+	if err != nil {
+		return nil, err
+	}
+	a, err := c.Decode(b)
+	if err != nil {
+		return nil, err
+	}
+	b, err = json.Marshal(a)
+	if err != nil {
+		return nil, err
+	}
+	b = c.Replace(b)
+
+	d, err := c.Decode(b)
+	if err != nil {
+		return nil, err
+	}
+
+	return yaml.MarshalWithOptions(d, yaml.UseJSONMarshaler())
 }
 
-func (e *YAMLCodec) Decode(b []byte) (any, error) {
+func (c *YAMLCodec) Decode(b []byte) (any, error) {
 	var a any
-	err := yaml.Unmarshal(b, &a)
-	return a, err
+	err := yaml.UnmarshalWithOptions(b, &a, yaml.UseJSONUnmarshaler())
+	if err != nil {
+		return nil, err
+	}
+	return c.Transform(a)
 }
 
-func (e *YAMLCodec) Kind() string {
+func (c *YAMLCodec) Kind() string {
 	return "yaml"
 }

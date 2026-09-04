@@ -7,22 +7,25 @@ import (
 var _ Codec = (*StructCodec)(nil)
 
 type StructCodec struct {
+	BaseCodec
 }
 
-func NewStructCodec() *StructCodec {
-	return new(StructCodec)
+func NewStructCodec(base BaseCodec) *StructCodec {
+	return &StructCodec{
+		BaseCodec: base,
+	}
 }
 
-func (e *StructCodec) Encode(v any) ([]byte, error) {
+func (c *StructCodec) Encode(v any) ([]byte, error) {
 	b := new(bytes.Buffer)
 	FPrettyPrint(b, v)
-	return b.Bytes(), nil
+	return c.Replace(b.Bytes()), nil
 }
 
-func (e *StructCodec) Decode(b []byte) (any, error) {
-	return string(bytes.TrimSpace(b)), nil
+func (c *StructCodec) Decode(b []byte) (any, error) {
+	return c.Transform(string(bytes.TrimSpace(b)))
 }
 
-func (e *StructCodec) Kind() string {
+func (c *StructCodec) Kind() string {
 	return "struct"
 }

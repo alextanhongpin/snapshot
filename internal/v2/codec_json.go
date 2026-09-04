@@ -7,22 +7,34 @@ import (
 var _ Codec = (*JSONCodec)(nil)
 
 type JSONCodec struct {
+	BaseCodec
 }
 
-func NewJSONCodec() *JSONCodec {
-	return new(JSONCodec)
+func NewJSONCodec(base BaseCodec) *JSONCodec {
+	return &JSONCodec{
+		BaseCodec: base,
+	}
 }
 
-func (e *JSONCodec) Encode(v any) ([]byte, error) {
-	return json.MarshalIndent(v, "", "  ")
+func (c *JSONCodec) Encode(v any) ([]byte, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+
+	b = c.Replace(b)
+	return indentJSON(b)
 }
 
-func (e *JSONCodec) Decode(b []byte) (any, error) {
+func (c *JSONCodec) Decode(b []byte) (any, error) {
 	var a any
 	err := json.Unmarshal(b, &a)
-	return a, err
+	if err != nil {
+		return nil, err
+	}
+	return c.Transform(a)
 }
 
-func (e *JSONCodec) Kind() string {
+func (c *JSONCodec) Kind() string {
 	return "json"
 }

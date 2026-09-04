@@ -9,6 +9,7 @@ import (
 type TestRunner struct {
 	t *testing.T
 	r *Runner
+	c *Config
 }
 
 func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
@@ -26,10 +27,15 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	})
 
 	// Init runner from history.
-	runner := NewRunner(append(opts, WithAppender(log))...)
+	cfg := DefaultConfig()
+	for _, opt := range opts {
+		opt(cfg)
+	}
+	cfg.Appender = log
 	return &TestRunner{
+		c: cfg,
+		r: NewRunner(cfg),
 		t: t,
-		r: runner,
 	}
 }
 
@@ -48,32 +54,24 @@ func (t *TestRunner) HTTP(next http.Handler) http.Handler {
 }
 
 func (t *TestRunner) Text(v any) {
-	t.Codec(v, NewTextCodec())
+	t.Codec(v, NewTextCodec(t.c.BaseCodec))
 }
 
 func (t *TestRunner) JSON(v any) {
-	t.Codec(v, NewJSONCodec())
+	t.Codec(v, NewJSONCodec(t.c.BaseCodec))
 }
 
 func (t *TestRunner) YAML(v any) {
-	t.Codec(v, NewYAMLCodec())
+	t.Codec(v, NewYAMLCodec(t.c.BaseCodec))
 }
 
 func (t *TestRunner) Struct(v any) {
-	t.Codec(v, NewStructCodec())
+	t.Codec(v, NewStructCodec(t.c.BaseCodec))
 }
 
 func (t *TestRunner) API(w *http.Response, r *http.Request) {
-	req, err := NewRequest(r, t.r.cfg.Replacer)
-	if err != nil {
-		t.t.Fatal(err)
-	}
-	res, err := NewResponse(w, t.r.cfg.Replacer)
-	if err != nil {
-		t.t.Fatal(err)
-	}
-	t.Codec(req, NewRequestCodec())
-	t.Codec(res, NewResponseCodec())
+	t.Codec(NewRequest(r), NewRequestCodec(t.c.BaseCodec))
+	t.Codec(NewResponse(w), NewResponseCodec(t.c.BaseCodec))
 }
 
 func (t *TestRunner) Codec(v any, codec Codec) {

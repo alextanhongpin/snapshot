@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"cmp"
 	"fmt"
 
 	"golang.org/x/tools/txtar"
@@ -39,20 +40,16 @@ func DefaultConfig() *Config {
 	}
 
 }
-func NewRunner(opts ...Option) *Runner {
-	cfg := DefaultConfig()
-	for _, opt := range opts {
-		opt(cfg)
-	}
+func NewRunner(cfg *Config) *Runner {
 	return &Runner{
-		cfg: cfg,
+		cfg: cmp.Or(cfg, DefaultConfig()),
 	}
 }
 
 func (r *Runner) Run(name string, v any, codec Codec) error {
-	b, err := r.encode(v, codec)
+	b, err := codec.Encode(v)
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding: %w", err)
 	}
 	curr := txtar.File{
 		Name: fmt.Sprintf("%s.%s", name, codec.Kind()),
@@ -60,37 +57,17 @@ func (r *Runner) Run(name string, v any, codec Codec) error {
 	}
 
 	return r.cfg.Appender.Append(curr, func(prev, curr txtar.File) error {
-		want, err := r.decode(prev.Data, codec)
+		want, err := codec.Decode(prev.Data)
 		if err != nil {
-			return err
+			return fmt.Errorf("decoding prev: %w", err)
 		}
-		got, err := r.decode(curr.Data, codec)
+		got, err := codec.Decode(curr.Data)
 		if err != nil {
-			return err
+			return fmt.Errorf("decoding curr: %w", err)
 		}
 		if err := r.cfg.Comparer.Compare(want, got); err != nil {
 			return fmt.Errorf("comparing: %w", err)
 		}
 		return nil
 	})
-}
-
-func (r *Runner) encode(v any, codec Codec) ([]byte, error) {
-	b, err := codec.Encode(v)
-	if err != nil {
-		return nil, fmt.Errorf("encoding: %w", err)
-	}
-	return r.cfg.Replacer.Replace(b), nil
-}
-
-func (r *Runner) decode(b []byte, codec Codec) (any, error) {
-	got, err := codec.Decode(b)
-	if err != nil {
-		return nil, fmt.Errorf("decoding curr: %w", err)
-	}
-	got, err = r.cfg.Transformer.Transform(got)
-	if err != nil {
-		return nil, fmt.Errorf("transforming curr: %w", err)
-	}
-	return got, nil
 }

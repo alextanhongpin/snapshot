@@ -61,20 +61,13 @@ func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 }
 
 type Request struct {
-	r        *http.Request
-	replacer Replacers
+	r *http.Request
 }
 
-func NewRequest(r *http.Request, replacers ...Replacer) (*Request, error) {
-	req := &Request{
-		r:        r,
-		replacer: Replacers(replacers),
+func NewRequest(r *http.Request) *Request {
+	return &Request{
+		r: r,
 	}
-	err := req.Pretty()
-	if err != nil {
-		return nil, err
-	}
-	return req, nil
 }
 
 type requestJSON struct {
@@ -88,7 +81,8 @@ type requestJSON struct {
 	} `json:"request"`
 }
 
-func (req *Request) Pretty() error {
+func (req *Request) ParseBody(replacers ...Replacer) error {
+	replacer := Replacers(replacers)
 	r := req.r
 	if r.Body == nil {
 		return nil
@@ -106,12 +100,11 @@ func (req *Request) Pretty() error {
 		return nil
 	}
 	if json.Valid(b) {
+		b = replacer.Replace(b)
 		b, err = indentJSON(b)
 		if err != nil {
 			return err
 		}
-
-		b = req.replacer.Replace(b)
 
 		r.Body = io.NopCloser(bytes.NewBuffer(b))
 		if r.Header.Get("Content-Length") != "" {
@@ -119,6 +112,7 @@ func (req *Request) Pretty() error {
 		}
 		return nil
 	}
+
 	if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
 		bb := new(bytes.Buffer)
 		err = convertMultipartFormToWriter(r, bb)
@@ -127,6 +121,7 @@ func (req *Request) Pretty() error {
 		}
 		b = bb.Bytes()
 	}
+	b = replacer.Replace(b)
 	if isBinaryData(b) {
 		b = []byte(hashFileContent(b))
 	}
@@ -204,16 +199,10 @@ type Response struct {
 	replacer Replacers
 }
 
-func NewResponse(w *http.Response, replacers ...Replacer) (*Response, error) {
-	res := &Response{
-		w:        w,
-		replacer: Replacers(replacers),
+func NewResponse(w *http.Response) *Response {
+	return &Response{
+		w: w,
 	}
-	err := res.Pretty()
-	if err != nil {
-		return nil, err
-	}
-	return res, nil
 }
 
 type responseJSON struct {
@@ -226,7 +215,8 @@ type responseJSON struct {
 	} `json:"response"`
 }
 
-func (res *Response) Pretty() error {
+func (res *Response) ParseBody(replacers ...Replacer) error {
+	replacer := Replacers(replacers)
 	w := res.w
 	if w.Body == nil {
 		return nil
@@ -240,12 +230,12 @@ func (res *Response) Pretty() error {
 		return nil
 	}
 
+	b = replacer.Replace(b)
 	if json.Valid(b) {
 		b, err := indentJSON(b)
 		if err != nil {
 			return err
 		}
-		b = res.replacer.Replace(b)
 
 		w.Body = io.NopCloser(bytes.NewBuffer(b))
 

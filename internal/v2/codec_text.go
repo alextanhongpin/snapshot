@@ -8,20 +8,23 @@ import (
 var _ Codec = (*TextCodec)(nil)
 
 type TextCodec struct {
+	BaseCodec
 }
 
-func NewTextCodec() *TextCodec {
-	return new(TextCodec)
+func NewTextCodec(base BaseCodec) *TextCodec {
+	return &TextCodec{
+		BaseCodec: base,
+	}
 }
 
-func (e *TextCodec) Encode(v any) ([]byte, error) {
-	return fmt.Append(nil, v), nil
+func (c *TextCodec) Encode(v any) ([]byte, error) {
+	return c.Replace(fmt.Append(nil, v)), nil
 }
 
-func (e *TextCodec) Decode(b []byte) (any, error) {
-	return string(bytes.TrimSpace(b)), nil
+func (c *TextCodec) Decode(b []byte) (any, error) {
+	return c.Transform(string(bytes.TrimSpace(b)))
 }
 
-func (e *TextCodec) Kind() string {
+func (c *TextCodec) Kind() string {
 	return "txt"
 }

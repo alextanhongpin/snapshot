@@ -3,29 +3,32 @@ package v2
 import "golang.org/x/tools/txtar"
 
 type Config struct {
-	Appender    Appender[txtar.File]
-	Comparer    Comparer
-	Transformer Transformers
-	Replacer    Replacers
+	Appender Appender[txtar.File]
+	Comparer
+	BaseCodec
 }
 
 type Option func(*Config)
 
 func WithIgnore(fields ...string) Option {
 	return func(c *Config) {
-		c.Transformer = append(c.Transformer, Ignore(fields))
+		c.Transformers = append(c.Transformers, Ignore(fields))
 	}
 }
 
 func WithMask(fields ...string) Option {
 	return func(c *Config) {
-		c.Replacer = append(c.Replacer, Mask(fields))
+		c.Replacers = append(c.Replacers, Mask(fields))
 	}
 }
 
 func WithRegexpReplacer(pattern, replacement string) Option {
+	return WithReplacer(NewRegexpReplacer(pattern, replacement))
+}
+
+func WithReplacer(replacer Replacer) Option {
 	return func(c *Config) {
-		c.Replacer = append(c.Replacer, NewRegexpReplacer(pattern, replacement))
+		c.Replacers = append(c.Replacers, replacer)
 	}
 }
 

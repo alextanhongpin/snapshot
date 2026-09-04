@@ -8,10 +8,11 @@ import (
 )
 
 var (
-	// TODO: Rename
-	Filter = v2.WithRegexpReplacer
-	Ignore = v2.WithIgnore
-	Mask   = v2.WithMask
+	Filter      = v2.WithRegexpReplacer
+	Ignore      = v2.WithIgnore
+	Mask        = v2.WithMask
+	Registry    = v2.WithRegistry
+	NewRegistry = v2.NewRegistry
 )
 
 type Option = v2.Option

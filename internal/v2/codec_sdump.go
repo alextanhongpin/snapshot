@@ -10,10 +10,8 @@ type StructCodec struct {
 	BaseCodec
 }
 
-func NewStructCodec(base BaseCodec) *StructCodec {
-	return &StructCodec{
-		BaseCodec: base,
-	}
+func NewStructCodec() *StructCodec {
+	return &StructCodec{}
 }
 
 func (c *StructCodec) Encode(v any) ([]byte, error) {

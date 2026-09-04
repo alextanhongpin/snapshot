@@ -1,14 +1,32 @@
 package v2
 
-import "golang.org/x/tools/txtar"
+import (
+	"golang.org/x/tools/txtar"
+)
 
 type Config struct {
 	Appender Appender[txtar.File]
 	Comparer
 	BaseCodec
+	Registry *Registry
+}
+
+func (c *Config) Clone() *Config {
+	return &Config{
+		Appender:  c.Appender,
+		Comparer:  c.Comparer,
+		BaseCodec: c.BaseCodec.Clone(),
+		Registry:  c.Registry,
+	}
 }
 
 type Option func(*Config)
+
+func WithRegistry(reg *Registry) Option {
+	return func(c *Config) {
+		c.Registry = reg
+	}
+}
 
 func WithIgnore(fields ...string) Option {
 	return func(c *Config) {

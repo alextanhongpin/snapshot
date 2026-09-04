@@ -11,10 +11,8 @@ type TextCodec struct {
 	BaseCodec
 }
 
-func NewTextCodec(base BaseCodec) *TextCodec {
-	return &TextCodec{
-		BaseCodec: base,
-	}
+func NewTextCodec() *TextCodec {
+	return &TextCodec{}
 }
 
 func (c *TextCodec) Encode(v any) ([]byte, error) {

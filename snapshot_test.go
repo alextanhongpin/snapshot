@@ -264,3 +264,27 @@ func TestSnapshot_Struct(t *testing.T) {
 		CreatedAt: time.Now(),
 	})
 }
+
+func TestSnapshot_WithRegistry(t *testing.T) {
+	type Foo struct {
+		Foo string `json:"foo"`
+		Bar string `json:"bar"`
+	}
+	type Bar struct {
+		Foo string `json:"foo"`
+		Bar string `json:"bar"`
+	}
+	reg := snapshot.NewRegistry()
+	reg.Add(Foo{}, snapshot.Mask("foo"))
+	reg.Add(Bar{}, snapshot.Mask("bar"))
+	foo := Foo{"Foo", "Foo"}
+	bar := Bar{"Bar", "Bar"}
+	foop := &Foo{"Foo", "Foo"}
+	barp := &Bar{"Bar", "Bar"}
+
+	snap := snapshot.New(t, snapshot.Registry(reg))
+	snap.JSON(foo)
+	snap.JSON(bar)
+	snap.JSON(foop)
+	snap.JSON(barp)
+}

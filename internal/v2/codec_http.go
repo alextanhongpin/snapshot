@@ -17,10 +17,8 @@ type RequestCodec struct {
 	BaseCodec
 }
 
-func NewRequestCodec(base BaseCodec) *RequestCodec {
-	return &RequestCodec{
-		BaseCodec: base,
-	}
+func NewRequestCodec() *RequestCodec {
+	return &RequestCodec{}
 }
 
 func (c *RequestCodec) Encode(v any) ([]byte, error) {
@@ -59,10 +57,8 @@ type ResponseCodec struct {
 	BaseCodec
 }
 
-func NewResponseCodec(base BaseCodec) *ResponseCodec {
-	return &ResponseCodec{
-		BaseCodec: base,
-	}
+func NewResponseCodec() *ResponseCodec {
+	return &ResponseCodec{}
 }
 
 func (c *ResponseCodec) Encode(v any) ([]byte, error) {

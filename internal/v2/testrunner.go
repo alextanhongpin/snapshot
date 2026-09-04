@@ -54,24 +54,52 @@ func (t *TestRunner) HTTP(next http.Handler) http.Handler {
 }
 
 func (t *TestRunner) Text(v any) {
-	t.Codec(v, NewTextCodec(t.c.BaseCodec))
+	codec := NewTextCodec()
+	codec.BaseCodec = t.buildBaseCodec(v)
+	t.Codec(v, codec)
 }
 
 func (t *TestRunner) JSON(v any) {
-	t.Codec(v, NewJSONCodec(t.c.BaseCodec))
+	codec := NewJSONCodec()
+	codec.BaseCodec = t.buildBaseCodec(v)
+	t.Codec(v, codec)
 }
 
 func (t *TestRunner) YAML(v any) {
-	t.Codec(v, NewYAMLCodec(t.c.BaseCodec))
+	codec := NewYAMLCodec()
+	codec.BaseCodec = t.buildBaseCodec(v)
+	t.Codec(v, codec)
 }
 
 func (t *TestRunner) Struct(v any) {
-	t.Codec(v, NewStructCodec(t.c.BaseCodec))
+	codec := NewStructCodec()
+	codec.BaseCodec = t.buildBaseCodec(v)
+	t.Codec(v, codec)
 }
 
 func (t *TestRunner) API(w *http.Response, r *http.Request) {
-	t.Codec(NewRequest(r), NewRequestCodec(t.c.BaseCodec))
-	t.Codec(NewResponse(w), NewResponseCodec(t.c.BaseCodec))
+	{
+		r := NewRequest(r)
+		codec := NewRequestCodec()
+		codec.BaseCodec = t.buildBaseCodec(r)
+		t.Codec(r, codec)
+	}
+
+	{
+		w := NewResponse(w)
+		codec := NewResponseCodec()
+		codec.BaseCodec = t.buildBaseCodec(w)
+		t.Codec(w, codec)
+	}
+}
+
+func (t *TestRunner) buildBaseCodec(v any) BaseCodec {
+	cfg := t.c.Clone()
+	opts := cfg.Registry.Get(v)
+	for _, opt := range opts {
+		opt(cfg)
+	}
+	return cfg.BaseCodec
 }
 
 func (t *TestRunner) Codec(v any, codec Codec) {

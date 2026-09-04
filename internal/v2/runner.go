@@ -37,9 +37,10 @@ func DefaultConfig() *Config {
 	return &Config{
 		Appender: NewLog(),
 		Comparer: NewDiffComparer(nil),
+		Registry: NewRegistry(),
 	}
-
 }
+
 func NewRunner(cfg *Config) *Runner {
 	return &Runner{
 		cfg: cmp.Or(cfg, DefaultConfig()),

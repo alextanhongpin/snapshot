@@ -10,10 +10,8 @@ type JSONCodec struct {
 	BaseCodec
 }
 
-func NewJSONCodec(base BaseCodec) *JSONCodec {
-	return &JSONCodec{
-		BaseCodec: base,
-	}
+func NewJSONCodec() *JSONCodec {
+	return &JSONCodec{}
 }
 
 func (c *JSONCodec) Encode(v any) ([]byte, error) {

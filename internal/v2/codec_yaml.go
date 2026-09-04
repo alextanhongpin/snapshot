@@ -12,10 +12,8 @@ type YAMLCodec struct {
 	BaseCodec
 }
 
-func NewYAMLCodec(base BaseCodec) *YAMLCodec {
-	return &YAMLCodec{
-		BaseCodec: base,
-	}
+func NewYAMLCodec() *YAMLCodec {
+	return &YAMLCodec{}
 }
 
 func (c *YAMLCodec) Encode(v any) ([]byte, error) {

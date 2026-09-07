@@ -8,7 +8,8 @@ type Config struct {
 	Appender Appender[txtar.File]
 	Comparer
 	BaseCodec
-	Registry *Registry
+	Registry  *Registry
+	Overwrite bool
 }
 
 func (c *Config) Clone() *Config {
@@ -37,6 +38,12 @@ func WithIgnore(fields ...string) Option {
 func WithMask(fields ...string) Option {
 	return func(c *Config) {
 		c.Replacers = append(c.Replacers, Mask(fields))
+	}
+}
+
+func WithUpdate(update bool) Option {
+	return func(c *Config) {
+		c.Overwrite = update
 	}
 }
 

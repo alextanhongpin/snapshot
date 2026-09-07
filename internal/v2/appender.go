@@ -19,8 +19,11 @@ type Log struct {
 var _ Appender[txtar.File] = (*Log)(nil)
 
 func NewLog() *Log {
+	archive := new(txtar.Archive)
+	archive.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+
 	return &Log{
-		archive: new(txtar.Archive),
+		archive: archive,
 	}
 }
 
@@ -47,15 +50,13 @@ func (l *Log) Read(file string) error {
 
 	// Init runner from history.
 	archive, err := txtar.ParseFile(file)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		archive = new(txtar.Archive)
-		archive.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	if err == nil {
+		l.SetArchive(archive)
 	}
-	l.SetArchive(archive)
-	return nil
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 func (l *Log) Write(file string) error {

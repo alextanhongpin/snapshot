@@ -1,8 +1,8 @@
 name: empty
 input: []
-evals:
+assert:
   - name: no error
-    expr: err == nil
+    value: err == nil
 ---
 name: ok
 input:
@@ -10,6 +10,6 @@ input:
     data: foo
   - name: bar
     data: bar
-evals:
+assert:
   - name: no error
-    expr: err == nil
+    value: err == nil

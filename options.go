@@ -11,8 +11,9 @@ var (
 	Filter      = v2.WithRegexpReplacer
 	Ignore      = v2.WithIgnore
 	Mask        = v2.WithMask
-	Registry    = v2.WithRegistry
 	NewRegistry = v2.NewRegistry
+	Registry    = v2.WithRegistry
+	Update      = v2.WithUpdate
 )
 
 type Option = v2.Option

@@ -1,8 +1,0 @@
-evaltest.T[[]github.com/alextanhongpin/snapshot/internal/v2_test.Input,string]{
-  Name: "empty",
-  Input: []v2_test.Input{},
-  Output: "",
-  Error: nil,
-  ErrorString: "",
-  Logs: []interface {}{},
-}

@@ -19,7 +19,7 @@ import (
 var update bool
 
 func TestMain(m *testing.M) {
-	flag.BoolVar(&update, "update", false, "update the snapshot")
+	flag.BoolVar(&update, "snapshot.update", false, "update the snapshot")
 	flag.Parse()
 
 	os.Exit(m.Run())
@@ -102,7 +102,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string  `json:"password"`
 		Friends  []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Mask("$.friends.password"))
+	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
 	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
@@ -126,7 +126,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		ID      int     `json:"id"`
 		Friends []*User `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Ignore("$.friends.id"))
+	s := snapshot.New(t, snapshot.Ignore("$.friends[].id"))
 	s.JSON(&User{
 		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
@@ -153,6 +153,7 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 
 	opts := []snapshot.Option{
 		snapshot.Ignore("$.request.body", "$.response.body"),
+		snapshot.Update(update),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))

@@ -13,11 +13,22 @@ type TestRunner struct {
 }
 
 func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
+	t.Helper()
+
 	file := fmt.Sprintf("testdata/%s.snap", t.Name())
+
+	// Init runner from history.
+	cfg := DefaultConfig()
+	for _, opt := range opts {
+		opt(cfg)
+	}
+
 	log := NewLog()
-	err := log.Read(file)
-	if err != nil {
-		t.Fatal(err)
+	if !cfg.Overwrite {
+		err := log.Read(file)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Cleanup(func() {
 		if err := log.Write(file); err != nil {
@@ -26,11 +37,6 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 		}
 	})
 
-	// Init runner from history.
-	cfg := DefaultConfig()
-	for _, opt := range opts {
-		opt(cfg)
-	}
 	cfg.Appender = log
 	return &TestRunner{
 		c: cfg,
@@ -39,45 +45,61 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	}
 }
 
-func (r *TestRunner) DB(db DBTX) DBTX {
+func (t *TestRunner) DB(db DBTX) DBTX {
+	t.t.Helper()
+
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
-		r.YAML(&SQL{Method: method, Query: query, Args: args})
+		t.YAML(&SQL{Method: method, Query: query, Args: args})
 	}))
 }
 
 func (t *TestRunner) RoundTrip(rt http.RoundTripper) http.RoundTripper {
+	t.t.Helper()
+
 	return NewRoundTrip(t, rt)
 }
 
 func (t *TestRunner) HTTP(next http.Handler) http.Handler {
+	t.t.Helper()
+
 	return NewHTTP(next, t)
 }
 
 func (t *TestRunner) Text(v any) {
+	t.t.Helper()
+
 	codec := NewTextCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
 	t.Codec(v, codec)
 }
 
 func (t *TestRunner) JSON(v any) {
+	t.t.Helper()
+
 	codec := NewJSONCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
 	t.Codec(v, codec)
 }
 
 func (t *TestRunner) YAML(v any) {
+	t.t.Helper()
+
 	codec := NewYAMLCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
 	t.Codec(v, codec)
 }
 
 func (t *TestRunner) Struct(v any) {
+	t.t.Helper()
+
 	codec := NewStructCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
 	t.Codec(v, codec)
 }
 
 func (t *TestRunner) API(w *http.Response, r *http.Request) {
+	t.t.Helper()
+
 	{
 		r := NewRequest(r)
 		codec := NewRequestCodec()
@@ -103,6 +125,8 @@ func (t *TestRunner) buildBaseCodec(v any) BaseCodec {
 }
 
 func (t *TestRunner) Codec(v any, codec Codec) {
+	t.t.Helper()
+
 	err := t.r.Run(getTypeName(v), v, codec)
 	if err != nil {
 		t.t.Error(err)

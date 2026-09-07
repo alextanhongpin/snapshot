@@ -28,6 +28,8 @@ var (
 )
 
 func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
+	tr.t.Helper()
+
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
 		br, _, err := ReadRequestBody(r)
 		if err != nil {

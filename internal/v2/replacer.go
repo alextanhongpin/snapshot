@@ -3,6 +3,9 @@ package v2
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
+
+	"github.com/alextanhongpin/core/types/jsonb"
 )
 
 type RegexpReplacer struct {
@@ -41,7 +44,17 @@ func (ms Mask) Replace(b []byte) []byte {
 	if err != nil {
 		return b
 	}
-	ReplacePaths(a, "[REDACTED]", ms...)
+	fields, paths := fieldsOrPaths(ms)
+	err = jsonb.Reviver(a, func(key jsonb.Path, value any) (any, error) {
+		b, _ := key.Base()
+		if slices.Contains(fields, b) || slices.Contains(paths, key.String()) {
+			return "[REDACTED]", nil
+		}
+		return value, nil
+	})
+	if err != nil {
+		panic(err)
+	}
 	b, err = json.MarshalIndent(a, "", "  ")
 	if err != nil {
 		panic(err)

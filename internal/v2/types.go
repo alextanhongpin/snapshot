@@ -42,3 +42,14 @@ func indentJSON(b []byte) ([]byte, error) {
 
 	return bb.Bytes(), nil
 }
+
+func fieldsOrPaths(vals []string) (fields []string, paths []string) {
+	for _, s := range vals {
+		if after, ok := strings.CutPrefix(s, "$."); ok {
+			paths = append(paths, after)
+		} else {
+			fields = append(fields, after)
+		}
+	}
+	return
+}

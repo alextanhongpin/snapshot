@@ -4,6 +4,6 @@ Created 2026-09-04 18:20:59
   "Name": "TestTestRunner"
 }
 -- Data.struct --
-&v2_test.Data{
+&internal_test.Data{
   Name: "TestTestRunner",
 }

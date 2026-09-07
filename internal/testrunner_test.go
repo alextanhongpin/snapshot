@@ -1,9 +1,9 @@
-package v2_test
+package internal_test
 
 import (
 	"testing"
 
-	v2 "github.com/alextanhongpin/snapshot/internal/v2"
+	"github.com/alextanhongpin/snapshot/internal"
 )
 
 func TestTestRunner(t *testing.T) {
@@ -11,7 +11,7 @@ func TestTestRunner(t *testing.T) {
 		Name string
 	}
 
-	r := v2.NewTestRunner(t)
+	r := internal.NewTestRunner(t)
 	r.JSON(&Data{t.Name()})
 	r.Struct(&Data{t.Name()})
 }

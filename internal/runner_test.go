@@ -1,11 +1,11 @@
-package v2_test
+package internal_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/alextanhongpin/evaltest"
-	v2 "github.com/alextanhongpin/snapshot/internal/v2"
+	"github.com/alextanhongpin/snapshot/internal"
 	"golang.org/x/tools/txtar"
 )
 
@@ -15,11 +15,11 @@ func TestRunner(t *testing.T) {
 		Data any
 	}
 	evaltest.Run(t, func(t *evaltest.T, input []Input) (string, error) {
-		log := v2.NewLog()
+		log := internal.NewLog()
 		archive := log.Archive()
 		archive.Comment = nil
-		runner := v2.NewRunner(nil)
-		codec := v2.NewStructCodec()
+		runner := internal.NewRunner(nil)
+		codec := internal.NewStructCodec()
 		for _, input := range input {
 			err := runner.Run(input.Name, input.Data, codec)
 			t.Log[Input, any]("run", input, nil, err)
@@ -38,13 +38,13 @@ func TestRunnerHistory(t *testing.T) {
 		Prev []Item
 	}
 	evaltest.Run(t, func(t *evaltest.T, input Input) (string, error) {
-		log := v2.NewLog()
+		log := internal.NewLog()
 		archive := log.Archive()
 		archive.Comment = nil
-		cfg := v2.DefaultConfig()
+		cfg := internal.DefaultConfig()
 		cfg.Appender = log
-		runner := v2.NewRunner(cfg)
-		codec := v2.NewStructCodec()
+		runner := internal.NewRunner(cfg)
+		codec := internal.NewStructCodec()
 		for _, item := range input.Prev {
 			err := runner.Run(item.Name, item.Data, codec)
 			if err != nil {
@@ -53,12 +53,12 @@ func TestRunnerHistory(t *testing.T) {
 		}
 
 		log.SetOffset(0)
-		runner = v2.NewRunner(cfg)
+		runner = internal.NewRunner(cfg)
 		for _, item := range input.Curr {
 			err := runner.Run(item.Name, item.Data, codec)
-			if _, ok := errors.AsType[*v2.DiffError](err); ok {
+			if _, ok := errors.AsType[*internal.DiffError](err); ok {
 				// Remove "diff" error that is messing up with the tests.
-				err = &v2.DiffError{Message: "conflict"}
+				err = &internal.DiffError{Message: "conflict"}
 			}
 			t.Log[Item, any]("run", item, nil, err)
 		}

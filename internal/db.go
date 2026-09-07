@@ -5,6 +5,12 @@ import (
 	"database/sql"
 )
 
+type SQL struct {
+	Method string `json:"method"`
+	Query  string `json:"query"`
+	Args   []any  `json:"args"`
+}
+
 type DBTX interface {
 	Exec(query string, args ...any) (sql.Result, error)
 	Prepare(query string) (*sql.Stmt, error)
@@ -24,6 +30,7 @@ type recorder interface {
 type recorderFunc func(method, query string, args ...any)
 
 func (rf recorderFunc) Record(method, query string, args ...any) {
+	// TODO: Change to map.
 	rf(method, query, args...)
 }
 

@@ -3,11 +3,11 @@ package snapshot
 import (
 	"testing"
 
-	v2 "github.com/alextanhongpin/snapshot/internal/v2"
+	"github.com/alextanhongpin/snapshot/internal"
 )
 
-type T = v2.TestRunner
+type T = internal.TestRunner
 
 func New(t *testing.T, opts ...Option) *T {
-	return v2.NewTestRunner(t, opts...)
+	return internal.NewTestRunner(t, opts...)
 }

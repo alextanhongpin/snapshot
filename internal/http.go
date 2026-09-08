@@ -90,10 +90,6 @@ type requestJSON struct {
 
 func (req *Request) parseBody() error {
 	r := req.r
-	if r.Body == nil {
-		return nil
-	}
-
 	br, b, err := ReadRequestBody(r)
 	if err != nil {
 		return err
@@ -105,18 +101,6 @@ func (req *Request) parseBody() error {
 	if len(b) == 0 {
 		return nil
 	}
-	if json.Valid(b) {
-		b, err = indentJSON(b)
-		if err != nil {
-			return err
-		}
-
-		r.Body = io.NopCloser(bytes.NewBuffer(b))
-		if r.Header.Get("Content-Length") != "" {
-			r.Header.Set("Content-Length", strconv.Itoa(len(b)))
-		}
-		return nil
-	}
 
 	if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
 		bb := new(bytes.Buffer)
@@ -126,9 +110,16 @@ func (req *Request) parseBody() error {
 		}
 		b = bb.Bytes()
 	}
+
 	if isBinaryData(b) {
 		b = []byte(hashFileContent(b))
 	}
+
+	b, err = indentJSON(b)
+	if err != nil {
+		return err
+	}
+
 	// E.g. form, html, text...
 	r.Body = io.NopCloser(bytes.NewBuffer(b))
 	if r.Header.Get("Content-Length") != "" {
@@ -232,38 +223,28 @@ type responseJSON struct {
 
 func (res *Response) parseBody() error {
 	w := res.w
-	if w.Body == nil {
-		return nil
-	}
-	b, err := io.ReadAll(w.Body)
+	b, err := ReadResponseBody(w)
 	if err != nil {
 		return err
 	}
-	_ = w.Body.Close()
+
 	if len(b) == 0 {
-		return nil
-	}
-
-	if json.Valid(b) {
-		b, err := indentJSON(b)
-		if err != nil {
-			return err
-		}
-
-		w.Body = io.NopCloser(bytes.NewBuffer(b))
-
-		if w.Header.Get("Content-Length") != "" {
-			w.Header.Set("Content-Length", strconv.Itoa(len(b)))
-		}
 		return nil
 	}
 	if isBinaryData(b) {
 		b = []byte(hashFileContent(b))
 	}
+
+	b, err = indentJSON(b)
+	if err != nil {
+		return err
+	}
+
 	w.Body = io.NopCloser(bytes.NewBuffer(b))
 	if w.Header.Get("Content-Length") != "" {
 		w.Header.Set("Content-Length", strconv.Itoa(len(b)))
 	}
+
 	return nil
 }
 

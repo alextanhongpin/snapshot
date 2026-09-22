@@ -1,21 +1,40 @@
-Created 2026-09-04 21:52:41
--- int.json --
-1
--- float64.json --
-2.3
--- bool.json --
-true
--- bool.json --
-false
--- string.json --
-"hello world"
--- []int.json --
-[
-  1,
-  2,
-  3
-]
--- map[string]interface {}.json --
+Created 2026-09-22 21:02:59
+-- Typed[int].json --
 {
+  "$schema": "{\"type\":\"integer\"}",
+  "Data": 1
+}
+-- Typed[float64].json --
+{
+  "$schema": "{\"type\":\"number\"}",
+  "Data": 2.3
+}
+-- Typed[bool].json --
+{
+  "$schema": "{\"type\":\"boolean\"}",
+  "Data": true
+}
+-- Typed[bool].json --
+{
+  "$schema": "{\"type\":\"boolean\"}",
+  "Data": false
+}
+-- Typed[string].json --
+{
+  "$schema": "{\"type\":\"string\"}",
+  "Data": "hello world"
+}
+-- Typed[[]int].json --
+{
+  "$schema": "{\"type\":[\"null\",\"array\"],\"items\":{\"type\":\"integer\"}}",
+  "Data": [
+    1,
+    2,
+    3
+  ]
+}
+-- Typed[map[string]interface {}].json --
+{
+  "$schema": "{\"type\":\"object\",\"additionalProperties\":true}",
   "foo": "bar"
 }

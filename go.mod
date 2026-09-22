@@ -4,11 +4,11 @@ go 1.27.0
 
 require (
 	github.com/alextanhongpin/core/types v0.0.39
-	github.com/alextanhongpin/evaltest v0.0.7
+	github.com/alextanhongpin/evaltest v0.0.14
 	github.com/goccy/go-yaml v1.19.2
 	github.com/google/go-cmp v0.7.0
+	github.com/google/jsonschema-go v0.4.3
 	github.com/stretchr/testify v1.11.1
-	go.yaml.in/yaml/v4 v4.0.0-rc.4
 	golang.org/x/tools v0.43.0
 )
 

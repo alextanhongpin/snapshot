@@ -8,18 +8,20 @@ import (
 )
 
 var (
-	Filter      = internal.WithRegexpReplacer
-	Ignore      = internal.WithIgnore
-	Mask        = internal.WithMask
-	NewRegistry = internal.NewRegistry
-	Registry    = internal.WithRegistry
-	Update      = internal.WithUpdate
+	Filter          = internal.WithRegexpReplacer
+	Ignore          = internal.WithIgnore
+	Mask            = internal.WithMask
+	NewRegistry     = internal.NewRegistry
+	Registry        = internal.WithRegistry
+	Update          = internal.WithUpdate
+	Comparer        = internal.WithComparer
+	NewDiffComparer = internal.NewDiffComparer
+	CmpOpts         = internal.WithCmpOpts
 )
 
-type Option = internal.Option
-
+type DiffConfig = internal.DiffConfig
 type DiffError = internal.DiffError
-
+type Option = internal.Option
 type DBTX = internal.DBTX
 
 func RoundTrip(t *testing.T, rt http.RoundTripper, opts ...Option) http.RoundTripper {

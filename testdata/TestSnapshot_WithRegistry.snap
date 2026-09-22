@@ -1,21 +1,25 @@
-Created 2026-09-04 22:13:30
--- Foo.json --
+Created 2026-09-22 21:08:57
+-- Foo·14].json --
 {
+  "$schema": "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"},\"bar\":{\"type\":\"string\"}},\"required\":[\"foo\",\"bar\"],\"additionalProperties\":false}",
   "bar": "Foo",
   "foo": "[REDACTED]"
 }
--- Bar.json --
+-- Bar·15].json --
 {
+  "$schema": "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"},\"bar\":{\"type\":\"string\"}},\"required\":[\"foo\",\"bar\"],\"additionalProperties\":false}",
   "bar": "[REDACTED]",
   "foo": "Bar"
 }
--- Foo.json --
+-- Foo·14].json --
 {
+  "$schema": "{\"type\":[\"null\",\"object\"],\"properties\":{\"foo\":{\"type\":\"string\"},\"bar\":{\"type\":\"string\"}},\"required\":[\"foo\",\"bar\"],\"additionalProperties\":false}",
   "bar": "Foo",
   "foo": "[REDACTED]"
 }
--- Bar.json --
+-- Bar·15].json --
 {
+  "$schema": "{\"type\":[\"null\",\"object\"],\"properties\":{\"foo\":{\"type\":\"string\"},\"bar\":{\"type\":\"string\"}},\"required\":[\"foo\",\"bar\"],\"additionalProperties\":false}",
   "bar": "[REDACTED]",
   "foo": "Bar"
 }

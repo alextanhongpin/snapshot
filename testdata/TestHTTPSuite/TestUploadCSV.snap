@@ -1,4 +1,4 @@
-Created 2026-09-04 21:52:41
+Created 2026-09-22 17:55:30
 -- Request.http --
 POST /upload HTTP/1.1
 Content-Type: multipart/form-data; boundary=snapshot-static-boundary
@@ -7,13 +7,11 @@ Content-Type: multipart/form-data; boundary=snapshot-static-boundary
 Content-Disposition: form-data; name="file"; filename="users.csv"
 Content-Type: application/octet-stream
 
-UserID,FullName,Email
-1,Jack,jack@test.com
-2,Jill,jill@test.com
 
 --snapshot-static-boundary--
 
 --snapshot-static-boundary--
+
 -- Response.http --
 HTTP/1.1 200 OK
 Connection: close

@@ -1,14 +1,17 @@
-Created 2026-09-04 21:52:41
+Created 2026-09-22 21:08:57
 -- Request.http --
 GET / HTTP/1.1
 Host: example.com
 
-foofoo
+foofoofoofoofoofoofoofoofoo
 -- Response.http --
 HTTP/1.1 200 OK
 Connection: close
 Content-Type: text/plain; charset=utf-8
 
-foofoo
--- string.json --
-"200 OK"
+foofoofoofoofoofoofoofoofoo
+-- Typed[string].json --
+{
+  "$schema": "{\"type\":\"string\"}",
+  "Data": "200 OK"
+}

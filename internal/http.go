@@ -64,6 +64,7 @@ func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 }
 
 type Request struct {
+	Name  string
 	r     *http.Request
 	parse func() error
 }

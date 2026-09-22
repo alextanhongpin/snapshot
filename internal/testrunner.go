@@ -87,20 +87,20 @@ func (t *TestRunner) Text(v any) {
 	t.Codec(v, codec)
 }
 
-func (t *TestRunner) JSON(v any) {
+func (t *TestRunner) JSON[T any](v T) {
 	t.t.Helper()
 
-	codec := NewJSONCodec()
+	codec := NewJSONCodec[*Typed[T]]()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(v, codec)
+	t.Codec(NewTyped(v), codec)
 }
 
-func (t *TestRunner) YAML(v any) {
+func (t *TestRunner) YAML[T any](v T) {
 	t.t.Helper()
 
-	codec := NewYAMLCodec()
+	codec := NewYAMLCodec[*Typed[T]]()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(v, codec)
+	t.Codec(NewTyped(v), codec)
 }
 
 func (t *TestRunner) Struct(v any) {
@@ -138,7 +138,7 @@ func (t *TestRunner) buildBaseCodec(v any) BaseCodec {
 	return cfg.BaseCodec
 }
 
-func (t *TestRunner) Codec(v any, codec Codec) {
+func (t *TestRunner) Codec[T any](v T, codec Codec[T]) {
 	t.t.Helper()
 
 	err := t.r.Run(getTypeName(v), v, codec)

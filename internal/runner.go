@@ -11,10 +11,11 @@ type Appender[T any] interface {
 	Append(curr T, cmp func(prev, curr T) error) error
 }
 
-type Codec interface {
+// Codec is lossless, which means it can translate back
+type Codec[T any] interface {
 	Kind() string
-	Encode(v any) ([]byte, error)
-	Decode([]byte) (any, error)
+	Encode(v T) ([]byte, error)
+	Decode([]byte) (T, error)
 }
 
 type Comparer interface {
@@ -36,7 +37,6 @@ type Runner struct {
 func DefaultConfig() *Config {
 	return &Config{
 		Appender: NewLog(),
-		Comparer: NewDiffComparer(nil),
 		Registry: NewRegistry(),
 	}
 }
@@ -47,7 +47,7 @@ func NewRunner(cfg *Config) *Runner {
 	}
 }
 
-func (r *Runner) Run(name string, v any, codec Codec) error {
+func (r *Runner) Run[T any](name string, v T, codec Codec[T]) error {
 	b, err := codec.Encode(v)
 	if err != nil {
 		return fmt.Errorf("encoding: %w", err)
@@ -66,9 +66,19 @@ func (r *Runner) Run(name string, v any, codec Codec) error {
 		if err != nil {
 			return fmt.Errorf("decoding curr: %w", err)
 		}
-		if err := r.cfg.Comparer.Compare(want, got); err != nil {
+		if err := r.compare().Compare(want, got); err != nil {
 			return fmt.Errorf("comparing: %w", err)
 		}
 		return nil
+	})
+}
+
+func (r *Runner) compare() Comparer {
+	if r.cfg.Comparer != nil {
+		return r.cfg.Comparer
+	}
+	return NewDiffComparer(&DiffConfig{
+		Color:   true,
+		Options: r.cfg.CmpOpts,
 	})
 }

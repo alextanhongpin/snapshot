@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-var _ Codec = (*TextCodec)(nil)
+var _ Codec[any] = (*TextCodec)(nil)
 
 type TextCodec struct {
 	BaseCodec

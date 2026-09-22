@@ -4,10 +4,12 @@ import (
 	gocmp "cmp"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
 type DiffConfig struct {
-	Color bool
+	Color   bool
+	Options []cmp.Option
 }
 
 func DefaultDiffConfig() *DiffConfig {
@@ -27,7 +29,12 @@ func NewDiffComparer(cfg *DiffConfig) *DiffComparer {
 }
 
 func (c *DiffComparer) Compare(want, got any) error {
-	if diff := cmp.Diff(want, got); diff != "" {
+	opts := append(c.cfg.Options,
+		cmpopts.IgnoreUnexported(),
+		cmpopts.IgnoreFields(Request{}, "parse", "r"),
+		cmpopts.IgnoreFields(Response{}, "parse", "w"),
+	)
+	if diff := cmp.Diff(want, got, opts...); diff != "" {
 		return NewDiffError(diff, c.cfg.Color)
 	}
 

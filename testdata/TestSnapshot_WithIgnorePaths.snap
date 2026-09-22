@@ -1,15 +1,14 @@
-Created 2026-09-04 21:52:41
--- User.json --
+Created 2026-09-22 21:08:57
+-- User·10].json --
 {
+  "$schema": "{\"type\":[\"null\",\"object\"],\"properties\":{\"id\":{\"type\":\"integer\"},\"friends\":{\"type\":[\"null\",\"array\"],\"items\":{\"type\":[\"null\",\"object\"],\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"],\"additionalProperties\":false}}},\"required\":[\"id\",\"friends\"],\"additionalProperties\":false}",
   "id": 0,
   "friends": [
     {
-      "id": 194,
-      "friends": null
+      "id": 898
     },
     {
-      "id": 869,
-      "friends": null
+      "id": 937
     }
   ]
 }

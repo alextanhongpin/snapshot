@@ -4,17 +4,17 @@ import (
 	"encoding/json"
 )
 
-var _ Codec = (*JSONCodec)(nil)
+var _ Codec[any] = (*JSONCodec[any])(nil)
 
-type JSONCodec struct {
+type JSONCodec[T any] struct {
 	BaseCodec
 }
 
-func NewJSONCodec() *JSONCodec {
-	return &JSONCodec{}
+func NewJSONCodec[T any]() *JSONCodec[T] {
+	return &JSONCodec[T]{}
 }
 
-func (c *JSONCodec) Encode(v any) ([]byte, error) {
+func (c *JSONCodec[T]) Encode(v T) ([]byte, error) {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
@@ -24,15 +24,12 @@ func (c *JSONCodec) Encode(v any) ([]byte, error) {
 	return indentJSON(b)
 }
 
-func (c *JSONCodec) Decode(b []byte) (any, error) {
-	var a any
-	err := json.Unmarshal(b, &a)
-	if err != nil {
-		return nil, err
-	}
-	return c.Transform(a)
+func (c *JSONCodec[T]) Decode(b []byte) (T, error) {
+	var t T
+	err := json.Unmarshal(b, &t)
+	return t, err
 }
 
-func (c *JSONCodec) Kind() string {
+func (c *JSONCodec[T]) Kind() string {
 	return "json"
 }

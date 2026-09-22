@@ -4,7 +4,7 @@ import (
 	"bytes"
 )
 
-var _ Codec = (*StructCodec)(nil)
+var _ Codec[any] = (*StructCodec)(nil)
 
 type StructCodec struct {
 	BaseCodec
@@ -21,7 +21,10 @@ func (c *StructCodec) Encode(v any) ([]byte, error) {
 }
 
 func (c *StructCodec) Decode(b []byte) (any, error) {
-	return c.Transform(string(bytes.TrimSpace(b)))
+	return &Typed[any]{
+		// No schema or data since this is the original go representation.
+		GoString: string(bytes.TrimSpace(b)),
+	}, nil
 }
 
 func (c *StructCodec) Kind() string {

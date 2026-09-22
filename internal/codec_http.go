@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	_ Codec = (*RequestCodec)(nil)
-	_ Codec = (*ResponseCodec)(nil)
+	_ Codec[*Request]  = (*RequestCodec)(nil)
+	_ Codec[*Response] = (*ResponseCodec)(nil)
 )
 
 type RequestCodec struct {
@@ -22,12 +22,7 @@ func NewRequestCodec() *RequestCodec {
 	return &RequestCodec{}
 }
 
-func (c *RequestCodec) Encode(v any) ([]byte, error) {
-	r, ok := v.(*Request)
-	if !ok {
-		return nil, fmt.Errorf("RequestCodec.FormatError: invalid type %T", v)
-	}
-
+func (c *RequestCodec) Encode(r *Request) ([]byte, error) {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return nil, err
@@ -43,18 +38,14 @@ func (c *RequestCodec) Encode(v any) ([]byte, error) {
 	return httputil.DumpRequest(r.r, true)
 }
 
-func (c *RequestCodec) Decode(b []byte) (any, error) {
+func (c *RequestCodec) Decode(b []byte) (*Request, error) {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
 	if err != nil {
 		return nil, err
 	}
-	a, err := asAny(NewRequest(r))
-	if err != nil {
-		return nil, err
-	}
-	return c.Transform(a)
+	return NewRequest(r), nil
 }
 
 func (c *RequestCodec) Kind() string {
@@ -69,12 +60,7 @@ func NewResponseCodec() *ResponseCodec {
 	return &ResponseCodec{}
 }
 
-func (c *ResponseCodec) Encode(v any) ([]byte, error) {
-	r, ok := v.(*Response)
-	if !ok {
-		return nil, fmt.Errorf("ResponseCodec.FormatError: invalid type %T", v)
-	}
-
+func (c *ResponseCodec) Encode(r *Response) ([]byte, error) {
 	b, err := json.Marshal(r)
 	if err != nil {
 		return nil, err
@@ -94,7 +80,7 @@ func (c *ResponseCodec) Encode(v any) ([]byte, error) {
 	return b, nil
 }
 
-func (c *ResponseCodec) Decode(b []byte) (any, error) {
+func (c *ResponseCodec) Decode(b []byte) (*Response, error) {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
@@ -102,12 +88,7 @@ func (c *ResponseCodec) Decode(b []byte) (any, error) {
 		return nil, err
 	}
 
-	a, err := asAny(NewResponse(r))
-	if err != nil {
-		return nil, err
-	}
-
-	return c.Transform(a)
+	return NewResponse(r), nil
 }
 
 func (c *ResponseCodec) Kind() string {

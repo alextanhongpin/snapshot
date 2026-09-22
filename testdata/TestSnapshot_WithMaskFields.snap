@@ -1,6 +1,7 @@
-Created 2026-09-04 21:52:41
--- User.json --
+Created 2026-09-22 21:08:57
+-- User·4].json --
 {
+  "$schema": "{\"type\":[\"null\",\"object\"],\"properties\":{\"password\":{\"type\":\"string\"},\"friends\":{\"type\":[\"null\",\"array\"],\"items\":{\"type\":[\"null\",\"object\"],\"properties\":{\"password\":{\"type\":\"string\"}},\"required\":[\"password\"],\"additionalProperties\":false}}},\"required\":[\"password\",\"friends\"],\"additionalProperties\":false}",
   "friends": [
     {
       "password": "[REDACTED]"

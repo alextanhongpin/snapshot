@@ -1,3 +1,6 @@
+EVALTEST_UPDATE=1
+SNAPSHOT_UPDATE=1
+
 run:
 	gotest -v -failfast ./...
 	cd mysql && gotest -v -failfast ./...

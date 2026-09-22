@@ -1,3 +1,6 @@
-Created 2026-09-04 21:52:41
--- string.json --
-"The password is [REDACTED]"
+Created 2026-09-22 21:03:24
+-- Typed[string].json --
+{
+  "$schema": "{\"type\":\"string\"}",
+  "Data": "The password is [REDACTED]"
+}

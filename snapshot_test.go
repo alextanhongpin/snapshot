@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alextanhongpin/snapshot"
+	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
 var update bool
@@ -26,20 +27,14 @@ func TestMain(m *testing.M) {
 }
 
 func TestSnapshot_types(t *testing.T) {
-	values := []any{
-		1,
-		2.3,
-		true,
-		false,
-		"hello world",
-		[]int{1, 2, 3},
-		map[string]any{"foo": "bar"},
-	}
-
 	s := snapshot.New(t)
-	for _, v := range values {
-		s.JSON(v)
-	}
+	s.JSON(1)
+	s.JSON(2.3)
+	s.JSON(true)
+	s.JSON(false)
+	s.JSON("hello world")
+	s.JSON([]int{1, 2, 3})
+	s.JSON(map[string]any{"foo": "bar"})
 }
 
 func TestSnapshot_text(t *testing.T) {
@@ -86,49 +81,66 @@ func TestSnapshot_WithFilter(t *testing.T) {
 }
 
 func TestSnapshot_WithMaskFields(t *testing.T) {
+	type Friend struct {
+		Password string `json:"password"`
+	}
 	type User struct {
-		Password string  `json:"password"`
-		Friends  []*User `json:"friends"`
+		Password string    `json:"password"`
+		Friends  []*Friend `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Mask("password"))
 	s.JSON(&User{
 		Password: "12345678",
-		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
+		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
 	})
 }
 
 func TestSnapshot_WithMaskPaths(t *testing.T) {
+	type Friend struct {
+		Password string `json:"password"`
+	}
 	type User struct {
-		Password string  `json:"password"`
-		Friends  []*User `json:"friends"`
+		Password string    `json:"password"`
+		Friends  []*Friend `json:"friends"`
 	}
 	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
 	s.JSON(&User{
 		Password: "12345678",
-		Friends:  []*User{{Password: "87654321"}, {Password: "0000"}},
+		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
 	})
 }
 
 func TestSnapshot_WithIgnoreFields(t *testing.T) {
-	type User struct {
-		ID      int     `json:"id"`
-		Friends []*User `json:"friends"`
+	type Friend struct {
+		ID int `json:"id"`
 	}
-	s := snapshot.New(t, snapshot.Ignore("id"))
+	type User struct {
+		ID      int       `json:"id"`
+		Friends []*Friend `json:"friends"`
+	}
+	s := snapshot.New(t, snapshot.Ignore("id"), snapshot.CmpOpts(
+		cmpopts.IgnoreFields(User{}, "ID"),
+		cmpopts.IgnoreFields(Friend{}, "ID"),
+	))
 	s.JSON(&User{
 		ID:      rand.Intn(1000),
-		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
 }
 
 func TestSnapshot_WithIgnorePaths(t *testing.T) {
-	type User struct {
-		ID      int     `json:"id"`
-		Friends []*User `json:"friends"`
+	type Friend struct {
+		ID int `json:"id"`
 	}
-	s := snapshot.New(t, snapshot.Ignore("$.friends[].id"))
+	type User struct {
+		ID      int       `json:"id"`
+		Friends []*Friend `json:"friends"`
+	}
+	s := snapshot.New(t, snapshot.CmpOpts(
+		cmpopts.IgnoreFields(Friend{}, "ID"),
+	))
 	s.JSON(&User{
-		Friends: []*User{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
 }
 

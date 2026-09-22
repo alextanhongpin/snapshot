@@ -45,11 +45,19 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	}
 }
 
-func (t *TestRunner) DB(db DBTX) DBTX {
+type dbRecorder interface {
+	Record(method, query string, args ...any) (any, error)
+}
+
+func (t *TestRunner) DB(db DBTX, rec dbRecorder) DBTX {
 	t.t.Helper()
 
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
-		t.YAML(&SQL{Method: method, Query: query, Args: args})
+		row, err := rec.Record(method, query, args...)
+		if err != nil {
+			t.t.Fatal(err)
+		}
+		t.YAML(row)
 	}))
 }
 

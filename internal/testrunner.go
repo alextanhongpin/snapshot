@@ -73,6 +73,12 @@ func (t *TestRunner) HTTP(next http.Handler) http.Handler {
 	return NewHTTP(next, t)
 }
 
+func (t *TestRunner) HTTPFunc(next func(w http.ResponseWriter, r *http.Request)) http.Handler {
+	t.t.Helper()
+
+	return NewHTTP(http.HandlerFunc(next), t)
+}
+
 func (t *TestRunner) Text(v any) {
 	t.t.Helper()
 

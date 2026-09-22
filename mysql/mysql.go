@@ -1,68 +1,67 @@
 package mysql
 
 import (
-	"encoding/json"
-	"fmt"
-
+	querypb "vitess.io/vitess/go/vt/proto/query"
 	"vitess.io/vitess/go/vt/sqlparser"
 )
 
 type SQL struct {
-	Args   any    `json:"args"`
 	Method string `json:"method"`
 	Query  string `json:"query"`
+	Args   []any  `json:"args"`
 }
 
-func (s *SQL) Equal(other *SQL) bool {
-	parser := sqlparser.NewTestParser()
-	// To ignore variables, we can redact the statement.
-	// parser.RedactSQLQuery(a)
-	ok, err := parser.QueryMatchesTemplates(s.Query, []string{other.Query})
-	if err != nil {
-		panic(err)
-	}
-
-	return ok
+func (s *SQL) Equal(o *SQL) bool {
+	return s.Query == o.Query
 }
 
-func Transform(method, query string, args ...any) (any, error) {
-	return NewSQL(method, query, args...)
+type recorder interface {
+	Record(method, query string, args ...any) (any, error)
 }
 
-func NewSQL(method, query string, args ...any) (*SQL, error) {
-	m, err := mapArgs(args)
+var _ recorder = (*MySQL)(nil)
+
+type MySQL struct {
+}
+
+func New() *MySQL {
+	return new(MySQL)
+}
+
+func (m *MySQL) Record(method, query string, args ...any) (any, error) {
+	return m.Transform(method, query, args...)
+}
+
+func (m *MySQL) Transform(method, query string, args ...any) (*SQL, error) {
+	q, err := Normalize(query)
 	if err != nil {
 		return nil, err
 	}
 
 	return &SQL{
-		Args:   m,
+		Args:   args,
 		Method: method,
-		Query:  query,
+		Query:  q,
 	}, nil
 }
 
-// toMap converts the slice args into a map for better diff.
-// Each key is named `:vn`, where `n` indicates the index of the arg in the
-// slice.
-func mapArgs(s []any) (any, error) {
-	m := make(map[string]any)
-	for k, v := range s {
-		m[fmt.Sprintf(":v%d", k+1)] = v
-	}
-
-	// Marshal/unmarshal to avoid type issues such as
-	// int/float.
-	// In JSON, there's only float.
-	b, err := json.Marshal(m)
+// Normalize standardize the capitalization and strip of new lines etc.
+func Normalize(q string) (string, error) {
+	parser := sqlparser.NewTestParser()
+	q, err := parser.NormalizeAlphabetically(q)
 	if err != nil {
-		return nil, err
+		return "", err
+	}
+	stmt, reservedVars, err := parser.Parse2(q)
+	if err != nil {
+		return "", err
 	}
 
-	var a any
-	if err := json.Unmarshal(b, &a); err != nil {
-		return nil, err
+	bv := make(map[string]*querypb.BindVariable)
+	out, err := sqlparser.Normalize(stmt, sqlparser.NewReservedVars("", reservedVars), bv, true, "ks", 0, "", map[string]string{}, nil, nil)
+	if err != nil {
+		return "", err
 	}
-
-	return a, nil
+	normalized := sqlparser.CanonicalString(out.AST)
+	return normalized, nil
 }

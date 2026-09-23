@@ -1,8 +1,10 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"testing"
 )
 
@@ -24,12 +26,14 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	}
 
 	log := NewLog()
-	if !cfg.Overwrite {
-		err := log.Read(file)
-		if err != nil {
-			t.Fatal(err)
-		}
+	if cfg.Overwrite {
+		_ = os.RemoveAll(file)
 	}
+	err := log.Read(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	t.Cleanup(func() {
 		if err := log.Write(file); err != nil {
 			t.Fatal(err)
@@ -84,23 +88,35 @@ func (t *TestRunner) Text(v any) {
 
 	codec := NewTextCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(v, codec)
+	t.Codec(getTypeName(v), v, codec)
 }
 
 func (t *TestRunner) JSON[T any](v T) {
 	t.t.Helper()
 
-	codec := NewJSONCodec[*Typed[T]]()
+	if !isStruct(v) {
+		codec := NewJSONCodec[T]()
+		codec.BaseCodec = t.buildBaseCodec(v)
+		t.Codec(getTypeName(v), v, codec)
+		return
+	}
+	codec := NewJSONCodec[Typed[T]]()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(NewTyped(v), codec)
+	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
 func (t *TestRunner) YAML[T any](v T) {
 	t.t.Helper()
 
-	codec := NewYAMLCodec[*Typed[T]]()
+	if !isStruct(v) {
+		codec := NewYAMLCodec[T]()
+		codec.BaseCodec = t.buildBaseCodec(v)
+		t.Codec(getTypeName(v), v, codec)
+		return
+	}
+	codec := NewYAMLCodec[Typed[T]]()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(NewTyped(v), codec)
+	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
 func (t *TestRunner) Struct(v any) {
@@ -108,24 +124,30 @@ func (t *TestRunner) Struct(v any) {
 
 	codec := NewStructCodec()
 	codec.BaseCodec = t.buildBaseCodec(v)
-	t.Codec(v, codec)
+	t.Codec(getTypeName(v), v, codec)
 }
 
 func (t *TestRunner) API(w *http.Response, r *http.Request) {
 	t.t.Helper()
 
 	{
-		r := NewRequest(r)
+		r, err := NewRequest(r)
+		if err != nil {
+			t.t.Fatalf("creating NewRequest: %v", err)
+		}
 		codec := NewRequestCodec()
 		codec.BaseCodec = t.buildBaseCodec(r)
-		t.Codec(r, codec)
+		t.Codec(getTypeName(r), r, codec)
 	}
 
 	{
-		w := NewResponse(w)
+		w, err := NewResponse(w)
+		if err != nil {
+			t.t.Fatalf("creating NewResponse: %v", err)
+		}
 		codec := NewResponseCodec()
 		codec.BaseCodec = t.buildBaseCodec(w)
-		t.Codec(w, codec)
+		t.Codec(getTypeName(w), w, codec)
 	}
 }
 
@@ -138,11 +160,16 @@ func (t *TestRunner) buildBaseCodec(v any) BaseCodec {
 	return cfg.BaseCodec
 }
 
-func (t *TestRunner) Codec[T any](v T, codec Codec[T]) {
+func (t *TestRunner) Codec[T any](name string, v T, codec Codec[T]) {
 	t.t.Helper()
 
-	err := t.r.Run(getTypeName(v), v, codec)
+	err := t.r.Run(name, v, codec)
 	if err != nil {
-		t.t.Error(err)
+		_, ok := errors.AsType[*DiffError](err)
+		if ok {
+			t.t.Error(err)
+		} else {
+			t.t.Fatal(err)
+		}
 	}
 }

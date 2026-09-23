@@ -1,24 +1,21 @@
-Created 2026-09-22 21:08:57
+Created 2026-09-23 12:05:19
 -- Request.http --
 POST /tokens?z=last&a=first&limit=10&offset=20 HTTP/1.1
 Host: example.com
-Authorization: [REDACTED]
+Authorization: Bearer xyz
 
 {
-  "id": 277,
-  "password": "[REDACTED]"
+  "id": 251,
+  "password": "secret"
 }
 -- Response.http --
 HTTP/1.1 201 Created
 Connection: close
 
 {
-  "created": "2026-09-22T21:08:57.403398+08:00",
-  "expiresIn": 10,
-  "token": "[REDACTED]"
+  "token": "some-token",
+  "created": "2026-09-23T12:05:19.780997+08:00",
+  "expiresIn": 10
 }
--- Typed[string].json --
-{
-  "$schema": "{\"type\":\"string\"}",
-  "Data": "201 Created"
-}
+-- string.json --
+"201 Created"

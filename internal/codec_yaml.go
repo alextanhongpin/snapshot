@@ -1,8 +1,6 @@
 package internal
 
 import (
-	"encoding/json"
-
 	"github.com/goccy/go-yaml"
 )
 
@@ -21,22 +19,7 @@ func (c *YAMLCodec[T]) Encode(v T) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := c.Decode(b)
-	if err != nil {
-		return nil, err
-	}
-	b, err = json.Marshal(a)
-	if err != nil {
-		return nil, err
-	}
-	b = c.Replace(b)
-
-	d, err := c.Decode(b)
-	if err != nil {
-		return nil, err
-	}
-
-	return yaml.MarshalWithOptions(d, yaml.UseJSONMarshaler())
+	return c.Replace(b), nil
 }
 
 func (c *YAMLCodec[T]) Decode(b []byte) (T, error) {

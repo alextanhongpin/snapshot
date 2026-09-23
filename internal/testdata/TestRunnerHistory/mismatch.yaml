@@ -2,29 +2,29 @@ name: mismatch
 description: the second log conflict
 input:
   curr:
-    - name: foo
-      data: foo
-    - name: bar
-      data: not bar
+  - name: foo
+    data: foo
+  - name: bar
+    data: not bar
   prev:
-    - name: foo
-      data: foo
-    - name: bar
-      data: bar
+  - name: foo
+    data: foo
+  - name: bar
+    data: bar
 output: |
   -- foo.struct --
   "foo"
   -- bar.struct --
   "bar"
 logs:
-  - name: run
-    input:
-      name: foo
-      data: foo
-  - name: run
-    input:
-      name: bar
-      data: not bar
-    error:
-      message: conflict
-    errorString: conflict
+- name: run
+  input:
+    name: foo
+    data: foo
+- name: run
+  input:
+    name: bar
+    data: not bar
+  error:
+    message: conflict
+  errorString: conflict

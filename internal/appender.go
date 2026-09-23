@@ -69,10 +69,10 @@ func (l *Log) Write(file string) error {
 func (l *Log) Append(curr txtar.File, cmp func(prev, curr txtar.File) error) error {
 	if l.offset < l.loaded {
 		prev := l.archive.Files[l.offset]
+		l.offset++
 		if err := cmp(prev, curr); err != nil {
 			return err
 		}
-		l.offset++
 		return nil
 	}
 	l.archive.Files = append(l.archive.Files, curr)

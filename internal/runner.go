@@ -3,6 +3,8 @@ package internal
 import (
 	"cmp"
 	"fmt"
+	"os"
+	"strconv"
 
 	"golang.org/x/tools/txtar"
 )
@@ -35,9 +37,11 @@ type Runner struct {
 }
 
 func DefaultConfig() *Config {
+	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
 	return &Config{
-		Appender: NewLog(),
-		Registry: NewRegistry(),
+		Appender:  NewLog(),
+		Registry:  NewRegistry(),
+		Overwrite: update,
 	}
 }
 
@@ -66,6 +70,7 @@ func (r *Runner) Run[T any](name string, v T, codec Codec[T]) error {
 		if err != nil {
 			return fmt.Errorf("decoding curr: %w", err)
 		}
+
 		if err := r.compare().Compare(want, got); err != nil {
 			return fmt.Errorf("comparing: %w", err)
 		}

@@ -1,5 +1,6 @@
+export
 EVALTEST_UPDATE=1
-SNAPSHOT_UPDATE=1
+SNAPSHOT_UPDATE=0
 
 run:
 	gotest -v -failfast ./...

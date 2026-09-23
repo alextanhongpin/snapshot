@@ -3,7 +3,6 @@ package internal
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httputil"
@@ -23,19 +22,11 @@ func NewRequestCodec() *RequestCodec {
 }
 
 func (c *RequestCodec) Encode(r *Request) ([]byte, error) {
-	b, err := json.Marshal(r)
+	b, err := httputil.DumpRequest(r.r, true)
 	if err != nil {
 		return nil, err
 	}
-
-	b = c.Replace(b)
-
-	err = json.Unmarshal(b, &r)
-	if err != nil {
-		return nil, err
-	}
-
-	return httputil.DumpRequest(r.r, true)
+	return c.Replace(b), nil
 }
 
 func (c *RequestCodec) Decode(b []byte) (*Request, error) {
@@ -45,7 +36,7 @@ func (c *RequestCodec) Decode(b []byte) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewRequest(r), nil
+	return NewRequest(r)
 }
 
 func (c *RequestCodec) Kind() string {
@@ -61,23 +52,11 @@ func NewResponseCodec() *ResponseCodec {
 }
 
 func (c *ResponseCodec) Encode(r *Response) ([]byte, error) {
-	b, err := json.Marshal(r)
-	if err != nil {
-		return nil, err
-	}
-
-	b = c.Replace(b)
-
-	err = json.Unmarshal(b, &r)
-	if err != nil {
-		return nil, err
-	}
-
-	b, err = httputil.DumpResponse(r.w, true)
+	b, err := httputil.DumpResponse(r.w, true)
 	if err != nil {
 		return nil, fmt.Errorf("ResponseCodec.FormatError/httputil.DumpResponse: %w", err)
 	}
-	return b, nil
+	return c.Replace(b), nil
 }
 
 func (c *ResponseCodec) Decode(b []byte) (*Response, error) {
@@ -88,7 +67,7 @@ func (c *ResponseCodec) Decode(b []byte) (*Response, error) {
 		return nil, err
 	}
 
-	return NewResponse(r), nil
+	return NewResponse(r)
 }
 
 func (c *ResponseCodec) Kind() string {

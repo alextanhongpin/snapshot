@@ -1,7 +1,7 @@
 package internal
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 )
 
 var _ Codec[any] = (*JSONCodec[any])(nil)

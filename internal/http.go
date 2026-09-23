@@ -13,19 +13,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strconv"
-	"strings"
-	"sync"
 	"unicode/utf8"
 )
 
-var (
-	StaticBoundary = "snapshot-static-boundary"
-
-	_ json.Marshaler   = (*Request)(nil)
-	_ json.Unmarshaler = (*Request)(nil)
-	_ json.Marshaler   = (*Response)(nil)
-	_ json.Unmarshaler = (*Response)(nil)
-)
+const StaticBoundary = "snapshot-static-boundary"
 
 func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 	tr.t.Helper()
@@ -64,84 +55,29 @@ func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 }
 
 type Request struct {
-	Name  string
-	r     *http.Request
-	parse func() error
+	r       *http.Request
+	URL     string
+	Method  string
+	Header  http.Header
+	Body    any
+	Query   url.Values
+	Trailer http.Header
 }
 
-func NewRequest(r *http.Request) *Request {
-	req := &Request{
-		r: r,
-	}
-	req.parse = sync.OnceValue(req.parseBody)
-	return req
-}
-
-type requestJSON struct {
-	Request struct {
-		URL    string `json:"url"`
-		Method string `json:"method"`
-		// NOTE: we use StringSlice because Mask will set a string instead of string slice.
-		Header  map[string]StringSlice `json:"header"`
-		Body    json.RawMessage        `json:"body,omitempty"`
-		Query   url.Values             `json:"query"`
-		Trailer map[string]StringSlice `json:"trailer"`
-	} `json:"request"`
-}
-
-func (req *Request) parseBody() error {
-	r := req.r
-	br, b, err := ReadRequestBody(r)
+func NewRequest(r *http.Request) (*Request, error) {
+	err := parseRequestBody(r)
 	if err != nil {
-		return err
-	}
-
-	r.ParseMultipartForm(math.MaxInt64)
-	br.Seek(0, io.SeekStart)
-
-	if len(b) == 0 {
-		return nil
-	}
-
-	if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
-		bb := new(bytes.Buffer)
-		err = convertMultipartFormToWriter(r, bb)
-		if err != nil {
-			return err
-		}
-		b = bb.Bytes()
-	}
-
-	if isBinaryData(b) {
-		b = []byte(hashFileContent(b))
-	}
-
-	b, err = indentJSON(b)
-	if err != nil {
-		return err
-	}
-
-	// E.g. form, html, text...
-	r.Body = io.NopCloser(bytes.NewBuffer(b))
-	if r.Header.Get("Content-Length") != "" {
-		r.Header.Set("Content-Length", strconv.Itoa(len(b)))
-	}
-	return nil
-}
-
-func (req *Request) MarshalJSON() ([]byte, error) {
-	if err := req.parse(); err != nil {
 		return nil, err
 	}
-
-	r := req.r
-
 	u, err := cloneURL(r.URL)
 	if err != nil {
 		return nil, err
 	}
 
-	var data requestJSON
+	req := &Request{
+		r: r,
+	}
+
 	if r.Body != nil {
 		br, b, err := ReadRequestBody(r)
 		if err != nil {
@@ -152,110 +88,45 @@ func (req *Request) MarshalJSON() ([]byte, error) {
 		br.Seek(0, io.SeekStart)
 
 		if json.Valid(b) {
-			data.Request.Body = b
+
+			var a any
+			err = json.Unmarshal(b, &a)
+			if err != nil {
+				return nil, err
+			}
+			req.Body = a
+
 		} else {
 			// Normal html, image, csv etc will have issue unmarshaling as json.
-			data.Request.Body = json.RawMessage([]byte(strconv.Quote(string(b))))
+			req.Body = string(b)
 		}
 	}
 
-	data.Request.Header = toMapStringSlice(r.Header)
-	data.Request.Method = r.Method
-	data.Request.Query = r.URL.Query()
-	data.Request.Trailer = toMapStringSlice(r.Trailer)
+	req.Header = r.Header
+	req.Method = r.Method
+	req.Query = r.URL.Query()
+	req.Trailer = r.Trailer
 	u.RawQuery = "" // Remove query string from url.
-	data.Request.URL = u.String()
-	return json.Marshal(data)
-}
-
-func (req *Request) UnmarshalJSON(b []byte) error {
-	r := req.r
-
-	var data requestJSON
-	if err := json.Unmarshal(b, &data); err != nil {
-		return err
-	}
-
-	body := data.Request.Body
-	body, err := indentJSON(body)
-	if err != nil {
-		return err
-	}
-
-	if isDoubleQuoted(string(body)) {
-		s, err := strconv.Unquote(string(body))
-		if err != nil {
-			return err
-		}
-		body = []byte(s)
-	}
-
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	r.Header = toHTTPHeader(data.Request.Header)
-	r.RequestURI = r.URL.RequestURI()
-	r.Trailer = toHTTPHeader(data.Request.Trailer)
-	r.URL.RawQuery = data.Request.Query.Encode()
-
-	return nil
+	req.URL = u.String()
+	return req, nil
 }
 
 type Response struct {
-	w     *http.Response
-	parse func() error
+	w          *http.Response
+	Body       any
+	Header     http.Header
+	Status     string
+	StatusCode int
+	Trailer    http.Header
 }
 
-func NewResponse(w *http.Response) *Response {
+func NewResponse(w *http.Response) (*Response, error) {
+	if err := parseResponseBody(w); err != nil {
+		return nil, err
+	}
 	res := &Response{
 		w: w,
 	}
-	res.parse = sync.OnceValue(res.parseBody)
-	return res
-}
-
-type responseJSON struct {
-	Response struct {
-		Body       json.RawMessage        `json:"body,omitempty"`
-		Header     map[string]StringSlice `json:"header"`
-		Status     string                 `json:"status"`
-		StatusCode int                    `json:"statusCode"`
-		Trailer    map[string]StringSlice `json:"trailer"`
-	} `json:"response"`
-}
-
-func (res *Response) parseBody() error {
-	w := res.w
-	b, err := ReadResponseBody(w)
-	if err != nil {
-		return err
-	}
-
-	if len(b) == 0 {
-		return nil
-	}
-	if isBinaryData(b) {
-		b = []byte(hashFileContent(b))
-	}
-
-	b, err = indentJSON(b)
-	if err != nil {
-		return err
-	}
-
-	w.Body = io.NopCloser(bytes.NewBuffer(b))
-	if w.Header.Get("Content-Length") != "" {
-		w.Header.Set("Content-Length", strconv.Itoa(len(b)))
-	}
-
-	return nil
-}
-
-func (res *Response) MarshalJSON() ([]byte, error) {
-	if err := res.parse(); err != nil {
-		return nil, err
-	}
-	w := res.w
-
-	var data responseJSON
 
 	if w.Body != nil {
 		b, err := io.ReadAll(w.Body)
@@ -264,54 +135,26 @@ func (res *Response) MarshalJSON() ([]byte, error) {
 		}
 		_ = w.Body.Close()
 
+		w.Body = io.NopCloser(bytes.NewBuffer(b))
+
 		if json.Valid(b) {
-			b, err = indentJSON(b)
+			var a any
+			err = json.Unmarshal(b, &a)
 			if err != nil {
 				return nil, err
 			}
-			data.Response.Body = b
+			res.Body = a
 		} else {
 			// Normal html, image, csv etc will have issue unmarshaling as json.
-			data.Response.Body = json.RawMessage([]byte(strconv.Quote(string(b))))
+			res.Body = string(b)
 		}
 	}
 
-	data.Response.Header = toMapStringSlice(w.Header)
-	data.Response.Status = w.Status
-	data.Response.StatusCode = w.StatusCode
-	data.Response.Trailer = toMapStringSlice(w.Trailer)
-	b, err := json.Marshal(data)
-	if err != nil {
-		return nil, err
-	}
-	return b, nil
-}
-
-func (r *Response) UnmarshalJSON(b []byte) error {
-	w := r.w
-
-	var data responseJSON
-	if err := json.Unmarshal(b, &data); err != nil {
-		return err
-	}
-
-	body := data.Response.Body
-	body, err := indentJSON(body)
-	if err != nil {
-		return err
-	}
-	if isDoubleQuoted(string(body)) {
-		s, err := strconv.Unquote(string(body))
-		if err != nil {
-			return err
-		}
-		body = []byte(s)
-	}
-
-	w.Body = io.NopCloser(bytes.NewBuffer(body))
-	w.Header = toHTTPHeader(data.Response.Header)
-	w.Trailer = toHTTPHeader(data.Response.Trailer)
-	return nil
+	res.Header = w.Header
+	res.Status = w.Status
+	res.StatusCode = w.StatusCode
+	res.Trailer = w.Trailer
+	return res, nil
 }
 
 func ReadResponseBody(w *http.Response) ([]byte, error) {
@@ -347,14 +190,6 @@ func ReadRequestBody(r *http.Request) (*bytes.Reader, []byte, error) {
 	r.Body = io.NopCloser(br)
 
 	return br, b, nil
-}
-
-func isDoubleQuoted(s string) bool {
-	// A quoted string must be at least 2 characters long (e.g., "").
-	if len(s) < 2 {
-		return false
-	}
-	return strings.HasPrefix(s, `"`) && strings.HasSuffix(s, `"`)
 }
 
 func cloneURL(url *url.URL) (*url.URL, error) {
@@ -423,8 +258,9 @@ func convertMultipartFormToWriter(r *http.Request, outputWriter io.Writer) error
 }
 
 func hashFileContent(data []byte) string {
+	mime := http.DetectContentType(data)
 	hash := sha256.Sum256(data)
-	return fmt.Sprintf("sha256:%x", hash)
+	return fmt.Sprintf("hash:%s;sha256:%x", mime, hash)
 }
 
 func isBinaryData(data []byte) bool {
@@ -458,46 +294,66 @@ func isAsciiPrintable(data []byte) bool {
 	return true // All bytes are printable ASCII or common control chars
 }
 
-// StringSlice is a custom type that handles flexible JSON unmarshaling.
-type StringSlice []string
-
-// UnmarshalJSON handles parsing JSON data that is either a "string" or ["a", "b"].
-func (ss *StringSlice) UnmarshalJSON(data []byte) error {
-	if len(data) == 0 {
-		return nil
-	}
-
-	// Check if the JSON value starts with a string quote
-	if data[0] == '"' {
-		var s string
-		if err := json.Unmarshal(data, &s); err != nil {
-			return err
-		}
-		*ss = []string{s}
-		return nil
-	}
-
-	// Otherwise, fallback to unmarshaling as a standard string slice
-	var slice []string
-	if err := json.Unmarshal(data, &slice); err != nil {
+func parseRequestBody(r *http.Request) error {
+	br, b, err := ReadRequestBody(r)
+	if err != nil {
 		return err
 	}
-	*ss = slice
+	if len(b) == 0 {
+		return nil
+	}
+
+	r.ParseMultipartForm(math.MaxInt64)
+	br.Seek(0, io.SeekStart)
+
+	if r.MultipartForm != nil && len(r.MultipartForm.File) > 0 {
+		bb := new(bytes.Buffer)
+		err = convertMultipartFormToWriter(r, bb)
+		if err != nil {
+			return err
+		}
+		b = bb.Bytes()
+	}
+
+	if isBinaryData(b) {
+		b = []byte(hashFileContent(b))
+	}
+
+	b, err = indentJSON(b)
+	if err != nil {
+		return err
+	}
+
+	// E.g. form, html, text...
+	r.Body = io.NopCloser(bytes.NewBuffer(b))
+	if r.Header.Get("Content-Length") != "" {
+		r.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	}
 	return nil
 }
 
-func toMapStringSlice(h http.Header) map[string]StringSlice {
-	m := make(map[string]StringSlice)
-	for k, v := range h {
-		m[k] = StringSlice(v)
+func parseResponseBody(w *http.Response) error {
+	b, err := ReadResponseBody(w)
+	if err != nil {
+		return err
 	}
-	return m
-}
 
-func toHTTPHeader(m map[string]StringSlice) http.Header {
-	h := make(http.Header)
-	for k, v := range m {
-		h[k] = v
+	if len(b) == 0 {
+		return nil
 	}
-	return h
+	if isBinaryData(b) {
+		b = []byte(hashFileContent(b))
+	}
+
+	b, err = indentJSON(b)
+	if err != nil {
+		return err
+	}
+
+	w.Body = io.NopCloser(bytes.NewBuffer(b))
+	if w.Header.Get("Content-Length") != "" {
+		w.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	}
+
+	return nil
 }

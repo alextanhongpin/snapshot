@@ -96,7 +96,7 @@ func (s *HTTPSuite) call(h http.HandlerFunc, r *http.Request) {
 
 	wr := httptest.NewRecorder()
 
-	snap := snapshot.New(t, snapshot.Ignore("$.request.header.Content-Type", "Date"))
+	snap := snapshot.New(t, snapshot.IgnoreMapEntries("Header.Content-Type", "Date"))
 	hf := snap.HTTP(http.HandlerFunc(h))
 	hf.ServeHTTP(wr, r)
 

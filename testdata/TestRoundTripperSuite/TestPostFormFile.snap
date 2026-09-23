@@ -1,7 +1,7 @@
-Created 2026-09-22 17:55:30
+Created 2026-09-23 12:05:19
 -- Request.http --
 POST / HTTP/1.1
-Host: 127.0.0.1:61626
+Host: 127.0.0.1:65178
 Content-Type: multipart/form-data; boundary=snapshot-static-boundary
 
 --snapshot-static-boundary
@@ -12,26 +12,25 @@ value
 Content-Disposition: form-data; name="images"; filename="image.gif"
 Content-Type: application/octet-stream
 
-sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
+hash:image/gif;sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
 --snapshot-static-boundary
 Content-Disposition: form-data; name="images"; filename="image.gif"
 Content-Type: application/octet-stream
 
-sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
+hash:image/gif;sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
 --snapshot-static-boundary
 Content-Disposition: form-data; name="images"; filename="image.gif"
 Content-Type: application/octet-stream
 
-sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
+hash:image/gif;sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382ac849b
 --snapshot-static-boundary--
 
 --snapshot-static-boundary--
-
 -- Response.http --
 HTTP/1.1 200 OK
 Content-Length: 182
 Content-Type: text/plain; charset=utf-8
-Date: Tue, 22 Sep 2026 09:55:30 GMT
+Date: Wed, 23 Sep 2026 04:05:19 GMT
 
 Uploaded 3 files:
 File 1 image.gif uploaded successfully! Size: 43 bytes

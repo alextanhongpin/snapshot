@@ -1,11 +1,10 @@
 package internal
 
 import (
-	"flag"
-	"os"
-	"strconv"
+	"slices"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"golang.org/x/tools/txtar"
 )
 
@@ -19,22 +18,12 @@ type Config struct {
 }
 
 func (c *Config) Clone() *Config {
-	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
-	if !update {
-		f := flag.Lookup("snapshot.update")
-		if f != nil && f.Value != nil {
-			if getter, ok := f.Value.(flag.Getter); ok {
-				update, _ = getter.Get().(bool)
-			}
-		}
-	}
-
 	return &Config{
 		Appender:  c.Appender,
 		Comparer:  c.Comparer,
 		BaseCodec: c.BaseCodec.Clone(),
 		Registry:  c.Registry,
-		Overwrite: update,
+		Overwrite: c.Overwrite,
 	}
 }
 
@@ -52,15 +41,17 @@ func WithCmpOpts(opts ...cmp.Option) Option {
 	}
 }
 
-func WithIgnore(fields ...string) Option {
+func WithIgnoreMapEntries(fields ...string) Option {
 	return func(c *Config) {
-		c.Transformers = append(c.Transformers, Ignore(fields))
+		c.CmpOpts = append(c.CmpOpts, cmpopts.IgnoreMapEntries(func(k string, v any) bool {
+			return slices.Contains(fields, k)
+		}))
 	}
 }
 
-func WithMask(fields ...string) Option {
+func WithIgnoreFields(v any, fields ...string) Option {
 	return func(c *Config) {
-		c.Replacers = append(c.Replacers, Mask(fields))
+		c.CmpOpts = append(c.CmpOpts, cmpopts.IgnoreFields(v, fields...))
 	}
 }
 

@@ -51,7 +51,7 @@ func (s *RoundTripperSuite) TestPostFormFile() {
 	// Dump using round tripper (doesn't consume request body).
 	client.Transport = snapshot.RoundTrip(t,
 		client.Transport,
-		snapshot.Ignore("$.response.header.Date", "$.request.header.Content-Type"), // For multipart/form-data, the boundary is always uniquely generated...
+		snapshot.IgnoreMapEntries("Date", "Content-Type"),
 	)
 
 	req, err := http.NewRequest(http.MethodPost, ts.URL, body)
@@ -90,7 +90,8 @@ func (s *RoundTripperSuite) TestPostForm() {
 	// Dump using round tripper (doesn't consume request body).
 	client.Transport = snapshot.RoundTrip(t,
 		client.Transport,
-		snapshot.Ignore("$.response.header.Date", "$.request.header.Referer"),
+		snapshot.IgnoreMapEntries("Date"),
+		snapshot.IgnoreMapEntries("Referer"),
 	)
 
 	data := url.Values{}
@@ -129,7 +130,7 @@ func (s *RoundTripperSuite) TestRoundTrip() {
 	client := &http.Client{
 		Transport: snapshot.RoundTrip(t,
 			http.DefaultTransport,
-			snapshot.Ignore("$.response.header.Date"),
+			snapshot.IgnoreMapEntries("Date"),
 		),
 	}
 

@@ -20,7 +20,7 @@ func (c *TextCodec) Encode(v any) ([]byte, error) {
 }
 
 func (c *TextCodec) Decode(b []byte) (any, error) {
-	return c.Transform(string(bytes.TrimSpace(b)))
+	return string(bytes.TrimSpace(b)), nil
 }
 
 func (c *TextCodec) Kind() string {

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/alextanhongpin/snapshot"
-	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
 var update bool
@@ -56,15 +55,14 @@ func TestSnapshot_text(t *testing.T) {
 
 func TestSnapshot_yaml(t *testing.T) {
 	type User struct {
-		Name      string    `yaml:"name"`
-		Age       int       `yaml:"age"`
-		Married   bool      `yaml:"bool"`
-		Password  string    `yaml:"password"`
-		CreatedAt time.Time `yaml:"createdAt"`
+		Name      string
+		Age       int
+		Married   bool
+		Password  string
+		CreatedAt time.Time
 	}
 	s := snapshot.New(t,
-		snapshot.Mask("password"),
-		snapshot.Ignore("createdAt"),
+		snapshot.IgnoreFields(User{}, "CreatedAt"),
 	)
 	s.YAML(&User{
 		Name:      "john",
@@ -88,7 +86,8 @@ func TestSnapshot_WithMaskFields(t *testing.T) {
 		Password string    `json:"password"`
 		Friends  []*Friend `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Mask("password"))
+	s := snapshot.New(t) //snapshot.Mask("password"),
+
 	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
@@ -103,7 +102,7 @@ func TestSnapshot_WithMaskPaths(t *testing.T) {
 		Password string    `json:"password"`
 		Friends  []*Friend `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Mask("$.friends[].password"))
+	s := snapshot.New(t) // , snapshot.Mask("$.friends[].password"))
 	s.JSON(&User{
 		Password: "12345678",
 		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
@@ -118,10 +117,10 @@ func TestSnapshot_WithIgnoreFields(t *testing.T) {
 		ID      int       `json:"id"`
 		Friends []*Friend `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.Ignore("id"), snapshot.CmpOpts(
-		cmpopts.IgnoreFields(User{}, "ID"),
-		cmpopts.IgnoreFields(Friend{}, "ID"),
-	))
+	s := snapshot.New(t,
+		snapshot.IgnoreFields(User{}, "ID"),
+		snapshot.IgnoreFields(Friend{}, "ID"),
+	)
 	s.JSON(&User{
 		ID:      rand.Intn(1000),
 		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
@@ -136,9 +135,7 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 		ID      int       `json:"id"`
 		Friends []*Friend `json:"friends"`
 	}
-	s := snapshot.New(t, snapshot.CmpOpts(
-		cmpopts.IgnoreFields(Friend{}, "ID"),
-	))
+	s := snapshot.New(t, snapshot.IgnoreFields(Friend{}, "ID"))
 	s.JSON(&User{
 		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
 	})
@@ -164,7 +161,8 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	}
 
 	opts := []snapshot.Option{
-		snapshot.Ignore("$.request.body", "$.response.body"),
+		snapshot.IgnoreFields(snapshot.Request{}, "Body"),
+		snapshot.IgnoreFields(snapshot.Response{}, "Body"),
 		snapshot.Update(update),
 	}
 	snap := snapshot.New(t, opts...)
@@ -220,8 +218,8 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	opts := []snapshot.Option{
-		snapshot.Ignore("id", "created"),
-		snapshot.Mask("password", "token", "$.request.header.Authorization"),
+		snapshot.IgnoreMapEntries("id", "created"),
+		//snapshot.Mask("password", "token", "$.request.header.Authorization"),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -254,9 +252,9 @@ func (c *custom) Encode(v any) ([]byte, error) {
 
 func TestSnapshot_WithCustom(t *testing.T) {
 	snap := snapshot.New(t)
-	snap.Codec("foo", &custom{})
-	snap.Codec(1, &custom{})
-	snap.Codec(false, &custom{})
+	snap.Codec("string", "foo", &custom{})
+	snap.Codec("int", 1, &custom{})
+	snap.Codec("bool", false, &custom{})
 }
 
 func TestSnapshot_Struct(t *testing.T) {
@@ -288,8 +286,8 @@ func TestSnapshot_WithRegistry(t *testing.T) {
 		Bar string `json:"bar"`
 	}
 	reg := snapshot.NewRegistry()
-	reg.Add(Foo{}, snapshot.Mask("foo"))
-	reg.Add(Bar{}, snapshot.Mask("bar"))
+	reg.Add(Foo{}) //, snapshot.Mask("foo"))
+	reg.Add(Bar{}) //, snapshot.Mask("bar"))
 	foo := Foo{"Foo", "Foo"}
 	bar := Bar{"Bar", "Bar"}
 	foop := &Foo{"Foo", "Foo"}

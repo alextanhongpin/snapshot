@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"io"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -122,8 +122,8 @@ func TestSnapshot_WithIgnoreFields(t *testing.T) {
 		snapshot.IgnoreFields(Friend{}, "ID"),
 	)
 	s.JSON(&User{
-		ID:      rand.Intn(1000),
-		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		ID:      rand.IntN(1000),
+		Friends: []*Friend{{ID: rand.IntN(1000)}, {ID: rand.IntN(1000)}},
 	})
 }
 
@@ -137,12 +137,12 @@ func TestSnapshot_WithIgnorePaths(t *testing.T) {
 	}
 	s := snapshot.New(t, snapshot.IgnoreFields(Friend{}, "ID"))
 	s.JSON(&User{
-		Friends: []*Friend{{ID: rand.Intn(1000)}, {ID: rand.Intn(1000)}},
+		Friends: []*Friend{{ID: rand.IntN(1000)}, {ID: rand.IntN(1000)}},
 	})
 }
 
 func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
-	body := strings.Repeat("foo", rand.Intn(10))
+	body := strings.Repeat("foo", rand.IntN(10))
 	b, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	b, err := json.Marshal(&Request{
-		ID:       rand.Intn(1000),
+		ID:       rand.IntN(1000),
 		Password: "secret",
 	})
 	if err != nil {
@@ -274,28 +274,4 @@ func TestSnapshot_Struct(t *testing.T) {
 		Name:      "bob",
 		CreatedAt: time.Now(),
 	})
-}
-
-func TestSnapshot_WithRegistry(t *testing.T) {
-	type Foo struct {
-		Foo string `json:"foo"`
-		Bar string `json:"bar"`
-	}
-	type Bar struct {
-		Foo string `json:"foo"`
-		Bar string `json:"bar"`
-	}
-	reg := snapshot.NewRegistry()
-	reg.Add(Foo{}) //, snapshot.Mask("foo"))
-	reg.Add(Bar{}) //, snapshot.Mask("bar"))
-	foo := Foo{"Foo", "Foo"}
-	bar := Bar{"Bar", "Bar"}
-	foop := &Foo{"Foo", "Foo"}
-	barp := &Bar{"Bar", "Bar"}
-
-	snap := snapshot.New(t, snapshot.Registry(reg))
-	snap.JSON(foo)
-	snap.JSON(bar)
-	snap.JSON(foop)
-	snap.JSON(barp)
 }

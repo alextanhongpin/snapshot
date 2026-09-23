@@ -36,7 +36,13 @@ func (c *RequestCodec) Decode(b []byte) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewRequest(r)
+	req, err := NewRequest(r)
+	if err != nil {
+		return nil, err
+	}
+	// Do not compare content-length.
+	req.Header.Del("Content-Length")
+	return req, nil
 }
 
 func (c *RequestCodec) Kind() string {
@@ -67,7 +73,13 @@ func (c *ResponseCodec) Decode(b []byte) (*Response, error) {
 		return nil, err
 	}
 
-	return NewResponse(r)
+	w, err := NewResponse(r)
+	if err != nil {
+		return nil, err
+	}
+	// Do not compare content-length.
+	w.Header.Del("Content-Length")
+	return w, nil
 }
 
 func (c *ResponseCodec) Kind() string {

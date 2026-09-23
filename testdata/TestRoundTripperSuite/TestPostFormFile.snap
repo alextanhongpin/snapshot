@@ -1,7 +1,8 @@
-Created 2026-09-23 12:05:19
+Created 2026-09-23 16:46:33
 -- Request.http --
 POST / HTTP/1.1
-Host: 127.0.0.1:65178
+Host: 127.0.0.1:50420
+Content-Length: 825
 Content-Type: multipart/form-data; boundary=snapshot-static-boundary
 
 --snapshot-static-boundary
@@ -30,7 +31,7 @@ hash:image/gif;sha256:b1442e85b03bdcaf66dc58c7abb98745dd2687d86350be9a298a1d9382
 HTTP/1.1 200 OK
 Content-Length: 182
 Content-Type: text/plain; charset=utf-8
-Date: Wed, 23 Sep 2026 04:05:19 GMT
+Date: Wed, 23 Sep 2026 08:46:33 GMT
 
 Uploaded 3 files:
 File 1 image.gif uploaded successfully! Size: 43 bytes

@@ -12,7 +12,6 @@ type Config struct {
 	Appender Appender[txtar.File]
 	Comparer
 	BaseCodec
-	Registry  *Registry
 	Overwrite bool
 	CmpOpts   []cmp.Option
 }
@@ -22,18 +21,12 @@ func (c *Config) Clone() *Config {
 		Appender:  c.Appender,
 		Comparer:  c.Comparer,
 		BaseCodec: c.BaseCodec.Clone(),
-		Registry:  c.Registry,
 		Overwrite: c.Overwrite,
+		CmpOpts:   slices.Clone(c.CmpOpts),
 	}
 }
 
 type Option func(*Config)
-
-func WithRegistry(reg *Registry) Option {
-	return func(c *Config) {
-		c.Registry = reg
-	}
-}
 
 func WithCmpOpts(opts ...cmp.Option) Option {
 	return func(c *Config) {

@@ -87,7 +87,7 @@ func (t *TestRunner) Text(v any) {
 	t.t.Helper()
 
 	codec := NewTextCodec()
-	codec.BaseCodec = t.buildBaseCodec(v)
+	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), v, codec)
 }
 
@@ -96,12 +96,12 @@ func (t *TestRunner) JSON[T any](v T) {
 
 	if !isStruct(v) {
 		codec := NewJSONCodec[T]()
-		codec.BaseCodec = t.buildBaseCodec(v)
+		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(v), v, codec)
 		return
 	}
 	codec := NewJSONCodec[Typed[T]]()
-	codec.BaseCodec = t.buildBaseCodec(v)
+	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
@@ -110,12 +110,12 @@ func (t *TestRunner) YAML[T any](v T) {
 
 	if !isStruct(v) {
 		codec := NewYAMLCodec[T]()
-		codec.BaseCodec = t.buildBaseCodec(v)
+		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(v), v, codec)
 		return
 	}
 	codec := NewYAMLCodec[Typed[T]]()
-	codec.BaseCodec = t.buildBaseCodec(v)
+	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
@@ -123,7 +123,7 @@ func (t *TestRunner) Struct(v any) {
 	t.t.Helper()
 
 	codec := NewStructCodec()
-	codec.BaseCodec = t.buildBaseCodec(v)
+	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), v, codec)
 }
 
@@ -136,7 +136,7 @@ func (t *TestRunner) API(w *http.Response, r *http.Request) {
 			t.t.Fatalf("creating NewRequest: %v", err)
 		}
 		codec := NewRequestCodec()
-		codec.BaseCodec = t.buildBaseCodec(r)
+		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(r), r, codec)
 	}
 
@@ -146,18 +146,9 @@ func (t *TestRunner) API(w *http.Response, r *http.Request) {
 			t.t.Fatalf("creating NewResponse: %v", err)
 		}
 		codec := NewResponseCodec()
-		codec.BaseCodec = t.buildBaseCodec(w)
+		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(w), w, codec)
 	}
-}
-
-func (t *TestRunner) buildBaseCodec(v any) BaseCodec {
-	cfg := t.c.Clone()
-	opts := cfg.Registry.Get(v)
-	for _, opt := range opts {
-		opt(cfg)
-	}
-	return cfg.BaseCodec
 }
 
 func (t *TestRunner) Codec[T any](name string, v T, codec Codec[T]) {

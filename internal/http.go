@@ -88,14 +88,12 @@ func NewRequest(r *http.Request) (*Request, error) {
 		br.Seek(0, io.SeekStart)
 
 		if json.Valid(b) {
-
 			var a any
 			err = json.Unmarshal(b, &a)
 			if err != nil {
 				return nil, err
 			}
 			req.Body = a
-
 		} else {
 			// Normal html, image, csv etc will have issue unmarshaling as json.
 			req.Body = string(b)
@@ -129,13 +127,10 @@ func NewResponse(w *http.Response) (*Response, error) {
 	}
 
 	if w.Body != nil {
-		b, err := io.ReadAll(w.Body)
+		b, err := ReadResponseBody(w)
 		if err != nil {
 			return nil, err
 		}
-		_ = w.Body.Close()
-
-		w.Body = io.NopCloser(bytes.NewBuffer(b))
 
 		if json.Valid(b) {
 			var a any
@@ -326,9 +321,10 @@ func parseRequestBody(r *http.Request) error {
 
 	// E.g. form, html, text...
 	r.Body = io.NopCloser(bytes.NewBuffer(b))
-	if r.Header.Get("Content-Length") != "" {
-		r.Header.Set("Content-Length", strconv.Itoa(len(b)))
-	}
+	// Ensure the content-length is set correctly,
+	// otherwise deserialization will drop the
+	// bytes.
+	r.Header.Set("Content-Length", strconv.Itoa(len(b)))
 	return nil
 }
 
@@ -351,9 +347,7 @@ func parseResponseBody(w *http.Response) error {
 	}
 
 	w.Body = io.NopCloser(bytes.NewBuffer(b))
-	if w.Header.Get("Content-Length") != "" {
-		w.Header.Set("Content-Length", strconv.Itoa(len(b)))
-	}
+	w.Header.Set("Content-Length", strconv.Itoa(len(b)))
 
 	return nil
 }

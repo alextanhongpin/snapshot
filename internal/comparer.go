@@ -2,16 +2,14 @@ package internal
 
 import (
 	gocmp "cmp"
-	"reflect"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
 type DiffConfig struct {
-	Color         bool
-	Options       []cmp.Option
-	OptionsByType map[reflect.Type][]cmp.Option
+	Color   bool
+	Options []cmp.Option
 }
 
 func DefaultDiffConfig() *DiffConfig {
@@ -31,9 +29,8 @@ func NewDiffComparer(cfg *DiffConfig) *DiffComparer {
 }
 
 func (c *DiffComparer) Compare(want, got any) error {
-	opts := c.cfg.Options
-	opts = append(opts, c.cfg.OptionsByType[reflect.TypeOf(want)]...)
-	opts = append(opts,
+	opts := append(c.cfg.Options,
+		// Default.
 		cmpopts.IgnoreFields(Request{}, "r"),
 		cmpopts.IgnoreFields(Response{}, "w"),
 	)

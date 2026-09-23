@@ -40,7 +40,6 @@ func DefaultConfig() *Config {
 	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
 	return &Config{
 		Appender:  NewLog(),
-		Registry:  NewRegistry(),
 		Overwrite: update,
 	}
 }
@@ -82,6 +81,7 @@ func (r *Runner) compare() Comparer {
 	if r.cfg.Comparer != nil {
 		return r.cfg.Comparer
 	}
+
 	return NewDiffComparer(&DiffConfig{
 		Color:   true,
 		Options: r.cfg.CmpOpts,

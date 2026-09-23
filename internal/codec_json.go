@@ -20,7 +20,7 @@ func (c *JSONCodec[T]) Encode(v T) ([]byte, error) {
 
 func (c *JSONCodec[T]) Decode(b []byte) (T, error) {
 	var t T
-	err := json.Unmarshal(b, &t)
+	err := json.Unmarshal(b, &t, json.RejectUnknownMembers(true))
 	return t, err
 }
 

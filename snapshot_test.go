@@ -59,13 +59,15 @@ func TestSnapshot_yaml(t *testing.T) {
 	s := snapshot.New(t,
 		snapshot.IgnoreFields(User{}, "CreatedAt"),
 	)
-	s.YAML(&User{
+	u := &User{
 		Name:      "john",
 		Age:       30,
 		Married:   true,
 		Password:  "1234",
 		CreatedAt: time.Now(),
-	})
+	}
+	s.YAML(u)
+	s.YAMLSchema(u)
 }
 
 func TestSnapshot_IgnoreTypes(t *testing.T) {
@@ -76,7 +78,7 @@ func TestSnapshot_IgnoreTypes(t *testing.T) {
 	snap.JSON(&User{
 		ID: uuid.NewV7(),
 	})
-	snap.JSON(User{
+	snap.JSONSchema(User{
 		ID: uuid.NewV7(),
 	})
 }

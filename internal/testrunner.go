@@ -91,28 +91,32 @@ func (t *TestRunner) Text(v any) {
 	t.Codec(getTypeName(v), v, codec)
 }
 
+func (t *TestRunner) JSONSchema[T any](v T) {
+	t.t.Helper()
+
+	codec := NewJSONCodec[Typed[T]]()
+	t.Codec(getTypeName(v), *NewTyped(v), codec)
+}
+
 func (t *TestRunner) JSON[T any](v T) {
 	t.t.Helper()
 
-	if !isStruct(v) {
-		codec := NewJSONCodec[T]()
-		t.Codec(getTypeName(v), v, codec)
-		return
-	}
-	codec := NewJSONCodec[Typed[T]]()
+	codec := NewJSONCodec[T]()
+	t.Codec(getTypeName(v), v, codec)
+}
+
+func (t *TestRunner) YAMLSchema[T any](v T) {
+	t.t.Helper()
+
+	codec := NewYAMLCodec[Typed[T]]()
 	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
 func (t *TestRunner) YAML[T any](v T) {
 	t.t.Helper()
 
-	if !isStruct(v) {
-		codec := NewYAMLCodec[T]()
-		t.Codec(getTypeName(v), v, codec)
-		return
-	}
-	codec := NewYAMLCodec[Typed[T]]()
-	t.Codec(getTypeName(v), *NewTyped(v), codec)
+	codec := NewYAMLCodec[T]()
+	t.Codec(getTypeName(v), v, codec)
 }
 
 func (t *TestRunner) Struct(v any) {

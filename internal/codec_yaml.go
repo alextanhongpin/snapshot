@@ -19,7 +19,7 @@ func (c *YAMLCodec[T]) Encode(v T) ([]byte, error) {
 
 func (c *YAMLCodec[T]) Decode(b []byte) (T, error) {
 	var t T
-	err := yaml.UnmarshalWithOptions(b, &t, yaml.UseJSONUnmarshaler())
+	err := yaml.UnmarshalWithOptions(b, &t, yaml.UseJSONUnmarshaler(), yaml.Strict())
 	return t, err
 }
 

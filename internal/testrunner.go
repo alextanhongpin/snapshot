@@ -9,14 +9,15 @@ import (
 )
 
 type TestRunner struct {
-	t *testing.T
-	r *Runner
 	c *Config
+	r *Runner
+	t *testing.T
 }
 
 func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	t.Helper()
 
+	// The artifact is a single file.
 	file := fmt.Sprintf("testdata/%s.snap", t.Name())
 
 	// Init runner from history.
@@ -25,23 +26,23 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 		opt(cfg)
 	}
 
-	log := NewLog()
-	if cfg.Overwrite {
+	store := NewTxtarStore()
+	if cfg.Update {
 		_ = os.RemoveAll(file)
 	}
-	err := log.Read(file)
+	err := store.Read(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() {
-		if err := log.Write(file); err != nil {
+		if err := store.Write(file); err != nil {
 			t.Fatal(err)
 			return
 		}
 	})
 
-	cfg.Appender = log
+	cfg.Store = store
 	return &TestRunner{
 		c: cfg,
 		r: NewRunner(cfg),
@@ -87,7 +88,6 @@ func (t *TestRunner) Text(v any) {
 	t.t.Helper()
 
 	codec := NewTextCodec()
-	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), v, codec)
 }
 
@@ -96,12 +96,10 @@ func (t *TestRunner) JSON[T any](v T) {
 
 	if !isStruct(v) {
 		codec := NewJSONCodec[T]()
-		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(v), v, codec)
 		return
 	}
 	codec := NewJSONCodec[Typed[T]]()
-	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
@@ -110,12 +108,10 @@ func (t *TestRunner) YAML[T any](v T) {
 
 	if !isStruct(v) {
 		codec := NewYAMLCodec[T]()
-		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(v), v, codec)
 		return
 	}
 	codec := NewYAMLCodec[Typed[T]]()
-	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), *NewTyped(v), codec)
 }
 
@@ -123,7 +119,6 @@ func (t *TestRunner) Struct(v any) {
 	t.t.Helper()
 
 	codec := NewStructCodec()
-	codec.BaseCodec = t.c.BaseCodec
 	t.Codec(getTypeName(v), v, codec)
 }
 
@@ -136,7 +131,6 @@ func (t *TestRunner) API(w *http.Response, r *http.Request) {
 			t.t.Fatalf("creating NewRequest: %v", err)
 		}
 		codec := NewRequestCodec()
-		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(r), r, codec)
 	}
 
@@ -146,7 +140,6 @@ func (t *TestRunner) API(w *http.Response, r *http.Request) {
 			t.t.Fatalf("creating NewResponse: %v", err)
 		}
 		codec := NewResponseCodec()
-		codec.BaseCodec = t.c.BaseCodec
 		t.Codec(getTypeName(w), w, codec)
 	}
 }

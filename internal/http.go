@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -34,7 +33,7 @@ func NewHTTP(next http.Handler, tr *TestRunner) http.Handler {
 
 		rr, ok := rw.(*httptest.ResponseRecorder)
 		if !ok {
-			return errors.New("not *httptest.ResponseRecorder")
+			return fmt.Errorf("type %T is not *httptest.ResponseRecorder", rw)
 		}
 		w := rr.Result()
 

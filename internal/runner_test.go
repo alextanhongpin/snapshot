@@ -15,7 +15,7 @@ func TestRunner(t *testing.T) {
 		Data any
 	}
 	evaltest.Run(t, func(t *evaltest.T, input []Input) (string, error) {
-		log := internal.NewLog()
+		log := internal.NewTxtarStore()
 		archive := log.Archive()
 		archive.Comment = nil
 		runner := internal.NewRunner(nil)
@@ -38,11 +38,11 @@ func TestRunnerHistory(t *testing.T) {
 		Prev []Item
 	}
 	evaltest.Run(t, func(t *evaltest.T, input Input) (string, error) {
-		log := internal.NewLog()
+		log := internal.NewTxtarStore()
 		archive := log.Archive()
 		archive.Comment = nil
 		cfg := internal.DefaultConfig()
-		cfg.Appender = log
+		cfg.Store = log
 		runner := internal.NewRunner(cfg)
 		codec := internal.NewStructCodec()
 		for _, item := range input.Prev {

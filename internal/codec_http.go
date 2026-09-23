@@ -3,7 +3,6 @@ package internal
 import (
 	"bufio"
 	"bytes"
-	"fmt"
 	"net/http"
 	"net/http/httputil"
 )
@@ -14,7 +13,6 @@ var (
 )
 
 type RequestCodec struct {
-	BaseCodec
 }
 
 func NewRequestCodec() *RequestCodec {
@@ -22,11 +20,7 @@ func NewRequestCodec() *RequestCodec {
 }
 
 func (c *RequestCodec) Encode(r *Request) ([]byte, error) {
-	b, err := httputil.DumpRequest(r.r, true)
-	if err != nil {
-		return nil, err
-	}
-	return c.Replace(b), nil
+	return httputil.DumpRequest(r.r, true)
 }
 
 func (c *RequestCodec) Decode(b []byte) (*Request, error) {
@@ -50,7 +44,6 @@ func (c *RequestCodec) Kind() string {
 }
 
 type ResponseCodec struct {
-	BaseCodec
 }
 
 func NewResponseCodec() *ResponseCodec {
@@ -58,11 +51,7 @@ func NewResponseCodec() *ResponseCodec {
 }
 
 func (c *ResponseCodec) Encode(r *Response) ([]byte, error) {
-	b, err := httputil.DumpResponse(r.w, true)
-	if err != nil {
-		return nil, fmt.Errorf("ResponseCodec.FormatError/httputil.DumpResponse: %w", err)
-	}
-	return c.Replace(b), nil
+	return httputil.DumpResponse(r.w, true)
 }
 
 func (c *ResponseCodec) Decode(b []byte) (*Response, error) {

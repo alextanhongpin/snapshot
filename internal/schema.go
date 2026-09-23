@@ -8,9 +8,17 @@ import (
 )
 
 type Typed[T any] struct {
-	Schema   JSONSchemaString `json:"$schema,omitempty"`
-	GoString string           `json:"$go_string,omitempty"`
-	Data     T                `json:",embed" yaml:",inline"`
+	// JSONSchema representation of the struct allows us to catch changes in
+	// schema.
+	Schema JSONSchemaString `json:"$schema,omitempty"`
+	// GoString is just a string representation of the type, if any.
+	// Useful if the type can only be marshal in one direction, but unmarshaling
+	// does not return back the same type.
+	// Example when using StructCodec.
+	GoString string `json:"$go_string,omitempty"`
+	// The struct data type. Non-struct type will not have schema, as only
+	// structs can be inlined.
+	Data T `json:",embed" yaml:",inline"`
 }
 
 func NewTyped[T any](v T) *Typed[T] {
@@ -25,6 +33,8 @@ func NewTyped[T any](v T) *Typed[T] {
 	}
 }
 
+// JSONSchemaString allows us to store the entire schema as string to avoid
+// creating large json structure.
 type JSONSchemaString struct {
 	*jsonschema.Schema
 }

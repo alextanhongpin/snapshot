@@ -3,14 +3,12 @@ package internal
 import (
 	"cmp"
 	"fmt"
-	"os"
-	"strconv"
 
 	"golang.org/x/tools/txtar"
 )
 
-type Appender[T any] interface {
-	Append(curr T, cmp func(prev, curr T) error) error
+type Store[T any] interface {
+	CompareOrStore(curr T, cmp func(prev, curr T) error) error
 }
 
 // Codec is lossless, which means it can translate back
@@ -36,14 +34,6 @@ type Runner struct {
 	cfg *Config
 }
 
-func DefaultConfig() *Config {
-	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
-	return &Config{
-		Appender:  NewLog(),
-		Overwrite: update,
-	}
-}
-
 func NewRunner(cfg *Config) *Runner {
 	return &Runner{
 		cfg: cmp.Or(cfg, DefaultConfig()),
@@ -53,25 +43,25 @@ func NewRunner(cfg *Config) *Runner {
 func (r *Runner) Run[T any](name string, v T, codec Codec[T]) error {
 	b, err := codec.Encode(v)
 	if err != nil {
-		return fmt.Errorf("encoding: %w", err)
+		return fmt.Errorf("encoding type %T: %w", v, err)
 	}
 	curr := txtar.File{
 		Name: fmt.Sprintf("%s.%s", name, codec.Kind()),
-		Data: b,
+		Data: r.cfg.Replacers.Replace(b),
 	}
 
-	return r.cfg.Appender.Append(curr, func(prev, curr txtar.File) error {
+	return r.cfg.Store.CompareOrStore(curr, func(prev, curr txtar.File) error {
 		want, err := codec.Decode(prev.Data)
 		if err != nil {
-			return fmt.Errorf("decoding prev: %w", err)
+			return fmt.Errorf("decoding prev type %T: %w", v, err)
 		}
 		got, err := codec.Decode(curr.Data)
 		if err != nil {
-			return fmt.Errorf("decoding curr: %w", err)
+			return fmt.Errorf("decoding curr type %T: %w", v, err)
 		}
 
 		if err := r.compare().Compare(want, got); err != nil {
-			return fmt.Errorf("comparing: %w", err)
+			return fmt.Errorf("comparing type %T: %w", v, err)
 		}
 		return nil
 	})
@@ -83,7 +73,7 @@ func (r *Runner) compare() Comparer {
 	}
 
 	return NewDiffComparer(&DiffConfig{
-		Color:   true,
+		Color:   r.cfg.Color,
 		Options: r.cfg.CmpOpts,
 	})
 }

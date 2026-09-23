@@ -8,7 +8,6 @@ import (
 var _ Codec[any] = (*TextCodec)(nil)
 
 type TextCodec struct {
-	BaseCodec
 }
 
 func NewTextCodec() *TextCodec {
@@ -16,7 +15,7 @@ func NewTextCodec() *TextCodec {
 }
 
 func (c *TextCodec) Encode(v any) ([]byte, error) {
-	return c.Replace(fmt.Append(nil, v)), nil
+	return fmt.Append(nil, v), nil
 }
 
 func (c *TextCodec) Decode(b []byte) (any, error) {

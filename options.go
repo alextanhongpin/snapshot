@@ -10,12 +10,14 @@ import (
 var (
 	CmpOpts          = internal.WithCmpOpts
 	Comparer         = internal.WithComparer
+	DefaultConfig    = internal.DefaultConfig
 	Filter           = internal.WithRegexpReplacer
 	IgnoreFields     = internal.WithIgnoreFields
+	IgnoreInterfaces = internal.WithIgnoreInterfaces
 	IgnoreMapEntries = internal.WithIgnoreMapEntries
+	IgnoreTypes      = internal.WithIgnoreTypes
 	NewDiffComparer  = internal.NewDiffComparer
 	Update           = internal.WithUpdate
-	DefaultConfig    = internal.DefaultConfig
 )
 
 type (
@@ -33,4 +35,12 @@ func RoundTrip(t *testing.T, rt http.RoundTripper, opts ...Option) http.RoundTri
 
 func HTTP(t *testing.T, next http.Handler, opts ...Option) http.Handler {
 	return New(t, opts...).HTTP(next)
+}
+
+func JSON(t *testing.T, v any, opts ...Option) {
+	New(t, opts...).JSON(v)
+}
+
+func Struct(t *testing.T, v any, opts ...Option) {
+	New(t, opts...).Struct(v)
 }

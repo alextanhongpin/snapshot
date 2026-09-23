@@ -8,24 +8,6 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-type Config struct {
-	Appender Appender[txtar.File]
-	Comparer
-	BaseCodec
-	Overwrite bool
-	CmpOpts   []cmp.Option
-}
-
-func (c *Config) Clone() *Config {
-	return &Config{
-		Appender:  c.Appender,
-		Comparer:  c.Comparer,
-		BaseCodec: c.BaseCodec.Clone(),
-		Overwrite: c.Overwrite,
-		CmpOpts:   slices.Clone(c.CmpOpts),
-	}
-}
-
 type Option func(*Config)
 
 func WithCmpOpts(opts ...cmp.Option) Option {
@@ -48,9 +30,23 @@ func WithIgnoreFields(v any, fields ...string) Option {
 	}
 }
 
+func WithIgnoreTypes(types ...any) Option {
+	return func(c *Config) {
+		c.CmpOpts = append(c.CmpOpts, cmpopts.IgnoreTypes(types...))
+	}
+}
+
+func WithIgnoreInterfaces(interfaces ...any) Option {
+	return func(c *Config) {
+		for _, inf := range interfaces {
+			c.CmpOpts = append(c.CmpOpts, cmpopts.IgnoreInterfaces(inf))
+		}
+	}
+}
+
 func WithUpdate(update bool) Option {
 	return func(c *Config) {
-		c.Overwrite = update
+		c.Update = update
 	}
 }
 
@@ -64,9 +60,9 @@ func WithReplacer(replacer Replacer) Option {
 	}
 }
 
-func WithAppender(appender Appender[txtar.File]) Option {
+func WithStore(store Store[txtar.File]) Option {
 	return func(c *Config) {
-		c.Appender = appender
+		c.Store = store
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 var _ Codec[any] = (*StructCodec)(nil)
 
 type StructCodec struct {
-	BaseCodec
 }
 
 func NewStructCodec() *StructCodec {
@@ -17,7 +16,7 @@ func NewStructCodec() *StructCodec {
 func (c *StructCodec) Encode(v any) ([]byte, error) {
 	b := new(bytes.Buffer)
 	FPrettyPrint(b, v)
-	return c.Replace(b.Bytes()), nil
+	return b.Bytes(), nil
 }
 
 func (c *StructCodec) Decode(b []byte) (any, error) {

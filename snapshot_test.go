@@ -3,7 +3,6 @@ package snapshot_test
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -12,16 +11,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/alextanhongpin/snapshot"
 )
 
-var update bool
-
 func TestMain(m *testing.M) {
-	flag.BoolVar(&update, "snapshot.update", false, "update the snapshot")
-	flag.Parse()
-
 	os.Exit(m.Run())
 }
 
@@ -73,43 +68,20 @@ func TestSnapshot_yaml(t *testing.T) {
 	})
 }
 
-func TestSnapshot_WithFilter(t *testing.T) {
-	s := snapshot.New(t, snapshot.Filter(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
-	s.JSON("The password is 123456")
-}
-
-func TestSnapshot_WithMaskFields(t *testing.T) {
-	type Friend struct {
-		Password string `json:"password"`
-	}
+func TestSnapshot_IgnoreTypes(t *testing.T) {
 	type User struct {
-		Password string    `json:"password"`
-		Friends  []*Friend `json:"friends"`
+		ID uuid.UUID `json:"id"`
 	}
-	s := snapshot.New(t) //snapshot.Mask("password"),
-
-	s.JSON(&User{
-		Password: "12345678",
-		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
+	snap := snapshot.New(t, snapshot.IgnoreTypes(uuid.UUID{}))
+	snap.JSON(&User{
+		ID: uuid.NewV7(),
+	})
+	snap.JSON(User{
+		ID: uuid.NewV7(),
 	})
 }
 
-func TestSnapshot_WithMaskPaths(t *testing.T) {
-	type Friend struct {
-		Password string `json:"password"`
-	}
-	type User struct {
-		Password string    `json:"password"`
-		Friends  []*Friend `json:"friends"`
-	}
-	s := snapshot.New(t) // , snapshot.Mask("$.friends[].password"))
-	s.JSON(&User{
-		Password: "12345678",
-		Friends:  []*Friend{{Password: "87654321"}, {Password: "0000"}},
-	})
-}
-
-func TestSnapshot_WithIgnoreFields(t *testing.T) {
+func TestSnapshot_IgnoreFields(t *testing.T) {
 	type Friend struct {
 		ID int `json:"id"`
 	}
@@ -127,18 +99,9 @@ func TestSnapshot_WithIgnoreFields(t *testing.T) {
 	})
 }
 
-func TestSnapshot_WithIgnorePaths(t *testing.T) {
-	type Friend struct {
-		ID int `json:"id"`
-	}
-	type User struct {
-		ID      int       `json:"id"`
-		Friends []*Friend `json:"friends"`
-	}
-	s := snapshot.New(t, snapshot.IgnoreFields(Friend{}, "ID"))
-	s.JSON(&User{
-		Friends: []*Friend{{ID: rand.IntN(1000)}, {ID: rand.IntN(1000)}},
-	})
+func TestSnapshot_Filter(t *testing.T) {
+	s := snapshot.New(t, snapshot.Filter(`(The password is)\s+(\w+)`, "$1 [REDACTED]"))
+	s.JSON("The password is 123456")
 }
 
 func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
@@ -163,7 +126,6 @@ func TestSnapshot_HTTPDynamicContentLength(t *testing.T) {
 	opts := []snapshot.Option{
 		snapshot.IgnoreFields(snapshot.Request{}, "Body"),
 		snapshot.IgnoreFields(snapshot.Response{}, "Body"),
-		snapshot.Update(update),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -218,8 +180,8 @@ func TestSnapshot_HTTP(t *testing.T) {
 	}
 
 	opts := []snapshot.Option{
+		// The http request body will be unmarshaled as map[string]any.
 		snapshot.IgnoreMapEntries("id", "created"),
-		//snapshot.Mask("password", "token", "$.request.header.Authorization"),
 	}
 	snap := snapshot.New(t, opts...)
 	hf := snap.HTTP(http.HandlerFunc(h))
@@ -250,7 +212,7 @@ func (c *custom) Encode(v any) ([]byte, error) {
 	return []byte("custom"), nil
 }
 
-func TestSnapshot_WithCustom(t *testing.T) {
+func TestSnapshot_Custom(t *testing.T) {
 	snap := snapshot.New(t)
 	snap.Codec("string", "foo", &custom{})
 	snap.Codec("int", 1, &custom{})
@@ -273,5 +235,16 @@ func TestSnapshot_Struct(t *testing.T) {
 		ID:        "2",
 		Name:      "bob",
 		CreatedAt: time.Now(),
+	})
+}
+
+func TestSnapshot_SetOptions(t *testing.T) {
+	type User struct {
+		ID int
+	}
+	snapshot.SetOptions(snapshot.IgnoreFields(User{}, "ID"))
+	snap := snapshot.New(t)
+	snap.JSON(&User{
+		ID: rand.IntN(1000),
 	})
 }

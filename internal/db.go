@@ -30,7 +30,6 @@ type recorder interface {
 type recorderFunc func(method, query string, args ...any)
 
 func (rf recorderFunc) Record(method, query string, args ...any) {
-	// TODO: Change to map.
 	rf(method, query, args...)
 }
 

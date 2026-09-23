@@ -22,10 +22,10 @@ func TestPostgres(t *testing.T) {
 		{"select married as m, age as a, name as n from users u where id = $1", []any{1}},
 	}
 
-	cached := make(map[string]*postgres.SQL)
+	cached := make(map[string]postgres.SQL)
 	pg := postgres.New()
 	for _, q := range queries {
-		s, err := pg.Transform("exec_context", q.stmt, q.args...)
+		s, err := pg.Record("exec_context", q.stmt, q.args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,7 +51,7 @@ func TestPostgres(t *testing.T) {
 
 	clear(cached)
 	for _, q := range queries {
-		s, err := postgres.New().Transform("exec_context", q.stmt, q.args...)
+		s, err := postgres.New().Record("exec_context", q.stmt, q.args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestPostgres(t *testing.T) {
 }
 
 func TestSnapshot(t *testing.T) {
-	snap := snapshot.New(t, snapshot.Ignore("args"))
+	snap := snapshot.New(t, snapshot.IgnoreFields(postgres.SQL{}, "Args"))
 	db := snap.DB(&mockDB{}, postgres.New())
 	_, err := db.ExecContext(t.Context(), "select * from users where id = $1", uuid.NewV7())
 	if err != nil {

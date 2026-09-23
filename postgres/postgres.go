@@ -10,7 +10,7 @@ type SQL struct {
 	Args   []any  `json:"args"`
 }
 
-func (s *SQL) Equal(o *SQL) bool {
+func (s SQL) Equal(o SQL) bool {
 	a, err := pg_query.Fingerprint(s.Query)
 	if err != nil {
 		return false
@@ -23,7 +23,7 @@ func (s *SQL) Equal(o *SQL) bool {
 }
 
 type recorder interface {
-	Record(method, query string, args ...any) (any, error)
+	Record(method, query string, args ...any) (SQL, error)
 }
 
 var _ recorder = (*Postgres)(nil)
@@ -35,34 +35,10 @@ func New() *Postgres {
 	return new(Postgres)
 }
 
-func (p *Postgres) Record(method, query string, args ...any) (any, error) {
-	return p.Transform(method, query, args...)
-}
-
-func (p *Postgres) Transform(method, query string, args ...any) (*SQL, error) {
-	q, err := Normalize(query)
-	if err != nil {
-		return nil, err
-	}
-
-	return &SQL{
+func (p *Postgres) Record(method, query string, args ...any) (SQL, error) {
+	return SQL{
 		Args:   args,
 		Method: method,
-		Query:  q,
+		Query:  query,
 	}, nil
-}
-
-// Normalize standardize the capitalization and strip of new lines etc.
-func Normalize(q string) (string, error) {
-	stmt, err := pg_query.Parse(q)
-	if err != nil {
-		return "", err
-	}
-
-	q, err = pg_query.Deparse(stmt)
-	if err != nil {
-		return "", err
-	}
-
-	return q, nil
 }

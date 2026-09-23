@@ -1,4 +1,6 @@
-Created 2026-09-22 14:43:54
+Created 2026-09-23 22:05:17
 -- SQL.yaml --
 method: exec_context
-query: SELECT * FROM users WHERE id = $1
+query: select * from users where id = $1
+args:
+- 01a0ce95-c712-708b-b36a-41731daadd3f

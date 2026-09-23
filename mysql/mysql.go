@@ -1,7 +1,6 @@
 package mysql
 
 import (
-	querypb "vitess.io/vitess/go/vt/proto/query"
 	"vitess.io/vitess/go/vt/sqlparser"
 )
 
@@ -11,12 +10,14 @@ type SQL struct {
 	Args   []any  `json:"args"`
 }
 
-func (s *SQL) Equal(o *SQL) bool {
-	return s.Query == o.Query
+func (s SQL) Equal(o SQL) bool {
+	parser := sqlparser.NewTestParser()
+	match, _ := parser.QueryMatchesTemplates(o.Query, []string{s.Query})
+	return match
 }
 
 type recorder interface {
-	Record(method, query string, args ...any) (any, error)
+	Record(method, query string, args ...any) (SQL, error)
 }
 
 var _ recorder = (*MySQL)(nil)
@@ -28,40 +29,10 @@ func New() *MySQL {
 	return new(MySQL)
 }
 
-func (m *MySQL) Record(method, query string, args ...any) (any, error) {
-	return m.Transform(method, query, args...)
-}
-
-func (m *MySQL) Transform(method, query string, args ...any) (*SQL, error) {
-	q, err := Normalize(query)
-	if err != nil {
-		return nil, err
-	}
-
-	return &SQL{
+func (m *MySQL) Record(method, query string, args ...any) (SQL, error) {
+	return SQL{
 		Args:   args,
 		Method: method,
-		Query:  q,
+		Query:  query,
 	}, nil
-}
-
-// Normalize standardize the capitalization and strip of new lines etc.
-func Normalize(q string) (string, error) {
-	parser := sqlparser.NewTestParser()
-	q, err := parser.NormalizeAlphabetically(q)
-	if err != nil {
-		return "", err
-	}
-	stmt, reservedVars, err := parser.Parse2(q)
-	if err != nil {
-		return "", err
-	}
-
-	bv := make(map[string]*querypb.BindVariable)
-	out, err := sqlparser.Normalize(stmt, sqlparser.NewReservedVars("", reservedVars), bv, true, "ks", 0, "", map[string]string{}, nil, nil)
-	if err != nil {
-		return "", err
-	}
-	normalized := sqlparser.CanonicalString(out.AST)
-	return normalized, nil
 }

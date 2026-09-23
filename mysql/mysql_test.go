@@ -13,7 +13,6 @@ import (
 
 func TestMySQL(t *testing.T) {
 	t.Skip("new version doesn't match")
-
 	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.Local)
 	queries := []struct {
 		stmt string
@@ -24,9 +23,10 @@ func TestMySQL(t *testing.T) {
 		{"select married as m, age as a, name as n from users u where id = ?", []any{1}},
 	}
 
-	cached := make(map[string]*mysql.SQL)
+	cached := make(map[string]mysql.SQL)
+	db := mysql.New()
 	for _, q := range queries {
-		s, err := mysql.New().Transform("exec_context", q.stmt, q.args...)
+		s, err := db.Record("exec_context", q.stmt, q.args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestMySQL(t *testing.T) {
 
 	clear(cached)
 	for _, q := range queries {
-		s, err := mysql.New().Transform("exec_context", q.stmt, q.args...)
+		s, err := db.Record("exec_context", q.stmt, q.args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,9 +70,9 @@ func TestMySQL(t *testing.T) {
 }
 
 func TestSnapshot(t *testing.T) {
-	snap := snapshot.New(t, snapshot.Ignore("args"))
+	snap := snapshot.New(t, snapshot.IgnoreFields(mysql.SQL{}, "Args"))
 	db := snap.DB(&mockDB{}, mysql.New())
-	_, err := db.ExecContext(t.Context(), "select * from users where id = $1", uuid.NewV7())
+	_, err := db.ExecContext(t.Context(), "select * from users where id = ?", uuid.NewV7())
 	if err != nil {
 		t.Fatal(err)
 	}

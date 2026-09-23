@@ -50,11 +50,11 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	}
 }
 
-type dbRecorder interface {
-	Record(method, query string, args ...any) (any, error)
+type dbRecorder[T any] interface {
+	Record(method, query string, args ...any) (T, error)
 }
 
-func (t *TestRunner) DB(db DBTX, rec dbRecorder) DBTX {
+func (t *TestRunner) DB[T any](db DBTX, rec dbRecorder[T]) DBTX {
 	t.t.Helper()
 
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {

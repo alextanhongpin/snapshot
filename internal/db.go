@@ -5,12 +5,6 @@ import (
 	"database/sql"
 )
 
-type SQL struct {
-	Method string `json:"method"`
-	Query  string `json:"query"`
-	Args   []any  `json:"args"`
-}
-
 type DBTX interface {
 	Exec(query string, args ...any) (sql.Result, error)
 	Prepare(query string) (*sql.Stmt, error)

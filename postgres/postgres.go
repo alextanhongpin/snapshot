@@ -36,9 +36,28 @@ func New() *Postgres {
 }
 
 func (p *Postgres) Record(method, query string, args ...any) (SQL, error) {
+	q, err := Normalize(query)
+	if err != nil {
+		return SQL{}, err
+	}
 	return SQL{
 		Args:   args,
 		Method: method,
-		Query:  query,
+		Query:  q,
 	}, nil
+}
+
+// Normalize standardize the capitalization and strip of new lines etc.
+func Normalize(q string) (string, error) {
+	stmt, err := pg_query.Parse(q)
+	if err != nil {
+		return "", err
+	}
+
+	q, err = pg_query.Deparse(stmt)
+	if err != nil {
+		return "", err
+	}
+
+	return q, nil
 }

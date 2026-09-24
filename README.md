@@ -1,13 +1,12 @@
 # snapshot
 
-`snapshot` is a lightweight snapshot testing library for Go.  It records the
+`snapshot` is a lightweight snapshot testing library for Go. It records the
 output of a test, writes it to a `.snap` file, and on subsequent runs compares
-the new output with the existing snapshot.  It supports a wide range of data
-types, custom serializers, database queries, HTTP handlers, and HTTP round
-trippers.
+the new output with the existing snapshot. It supports JSON, YAML, text and
+struct snapshots, database queries, HTTP handlers and HTTP round trippers.
 
 Unlike many snapshot libraries, `snapshot` stores snapshots as a single
-txtar‑formatted file, allowing snapshots for a single test to live in the same
+txtar-formatted file, allowing snapshots for a single test to live in the same
 directory as the test file.
 
 ## Installation
@@ -24,132 +23,160 @@ The package has no external dependencies beyond the Go standard library.
 import "github.com/alextanhongpin/snapshot"
 
 func TestSomething(t *testing.T) {
-    // `snapshot.New` creates a snapshot helper that automatically
-    // registers a cleanup to save the snapshot after the test finishes.
+    // snapshot.New creates a helper that automatically saves the snapshot
+    // after the test finishes.
     s := snapshot.New(t)
 
-    // Snapshot any Go value.
-    s.Snap(struct{ Name string }{"Alice"})
+    // Snapshot values as JSON, YAML, text or struct.
+    s.JSON(struct{ Name string }{"Alice"})
+    s.YAML(struct{ Name string }{"Alice"})
+    s.Struct(struct{ Name string }{"Alice"})
+    s.Text("hello world")
 
-    // Use a custom output location.
-    s.Snap("hello", snapshot.OutputFile("custom.snap"))
+    // Package-level helpers are also available
+    snapshot.JSON(t, "hello")
+    snapshot.Struct(t, struct{ Name string }{"Bob"})
 }
 ```
 
 Running the test for the first time creates `TestSomething.snap` in the same
-directory as the test file.  Re‑run the test to verify that the output
-matches the snapshot.  To update snapshots, run with the `-update` flag:
+directory as the test file. Re-run the test to verify output matches.
+To update snapshots, run with the `-update` flag:
 
 ```bash
 go test -update ./...
 ```
+
+The flag is consumed by the test suite via `snapshot.Update`.
 
 ## Core concepts
 
 | Feature | What it does | Typical usage |
 |---------|--------------|---------------|
-| **Snap** | Record an arbitrary value | `s.Snap(value)` |
-| **DB** | Record the result of a DB query, optionally transformed | `s.DB(db, transform)` |
-| **HTTP** | Wrap an `http.Handler` or `http.HandlerFunc` and snapshot request/response | `s.HTTPFunc(handler)` |
-| **RoundTrip** | Wrap an `http.RoundTripper` to snapshot client traffic | `s.RoundTrip(rt)` |
-| **Options** | Configure formatting, filtering, masking, ignoring, etc. | `snapshot.Kind("json"), snapshot.Mask("password")` |
+| **JSON/YAML/Struct/Text** | Record a value with a codec | `s.JSON(v)`, `s.YAML(v)`, `s.Struct(v)`, `s.Text(v)` |
+| **Schema** | Record JSON/YAML schema for a type | `s.JSONSchema(v)`, `s.YAMLSchema(v)` |
+| **DB** | Wrap a DBTX and snapshot queries | `s.DB(db, recorder)` |
+| **HTTP** | Wrap an `http.Handler` and snapshot request/response | `s.HTTP(handler)` |
+| **RoundTrip** | Wrap an `http.RoundTripper` to snapshot traffic | `s.RoundTrip(rt)` |
+| **Options** | Configure comparison, filtering, ignoring | `snapshot.IgnoreFields(T{}, "field")` |
 
 ### Options
 
-All helpers accept optional `snapshot.Options`.  Common options are
-exported as constants for convenience.
+Helpers accept `snapshot.Option`. Common options:
 
 ```go
-snapshot.Kind("yaml"),
-snapshot.Mask("password"),
-snapshot.Ignore("createdAt"),
-snapshot.Filter(`(The password is)\s+(\w+)`, "$1 [REDACTED]"),
-snapshot.OutputDir("./snapshots"),
+snapshot.IgnoreFields(User{}, "CreatedAt")
+snapshot.IgnoreTypes(uuid.UUID{})
+snapshot.IgnoreMapEntries("id", "created")
+snapshot.IgnoreInterfaces(io.Reader{})
+snapshot.Filter(`(password is)\s+(\w+)`, "$1 [REDACTED]")
+snapshot.Update // enable automatic update mode
+snapshot.CmpOpts(cmpopts...)
 ```
 
-#### Formatters & Parsers
+Global defaults can be set with `snapshot.SetOptions(...)`.
 
-You can supply a custom formatter and parser to support non‑standard
-serialization formats.  See `TestSnapshot_WithCustom` for an example.
+#### Custom codecs
 
-#### Registries
+You can supply a custom codec for non-standard serialization.
 
-The registry lets you attach default options per concrete type.  Useful when
-you have a set of domain structs that always need masking or a custom
-format.
+```go
+type custom struct{}
+
+func (c *custom) Kind() string { return "custom" }
+func (c *custom) Decode(b []byte) (any, error) {
+    return string(bytes.TrimSpace(b)), nil
+}
+func (c *custom) Encode(v any) ([]byte, error) {
+    return []byte("custom"), nil
+}
+
+s := snapshot.New(t)
+s.Codec("foo", "bar", &custom{})
+```
 
 ## Usage patterns
 
 ### Simple snapshot
+
 ```go
 s := snapshot.New(t)
- s.Snap("hello world")
-```
-
-### Masking fields
-```go
-s := snapshot.New(t, snapshot.Mask("password"))
- s.Snap(struct{ Password string }{"secret"}) // → "****"
+s.JSON("hello world")
 ```
 
 ### Ignoring volatile data
+
 ```go
-s := snapshot.New(t, snapshot.Ignore("createdAt"))
- s.Snap(map[string]any{"createdAt": time.Now()}) // timestamp removed
+type User struct {
+    Name      string
+    CreatedAt time.Time
+}
+
+s := snapshot.New(t, snapshot.IgnoreFields(User{}, "CreatedAt"))
+s.JSON(&User{Name: "john", CreatedAt: time.Now()})
 ```
 
-### Custom formatter
-```go
-type custom struct{}
-func (c *custom) kind() string { return "custom" }
-func (c *custom) Parse(b []byte, kind string) (any, error) { return string(bytes.TrimSpace(b)), nil }
-func (c *custom) Format(v any, kind string) ([]byte, error) { return []byte("custom"), nil }
+### Filtering sensitive data
 
-s := snapshot.New(t, snapshot.Formatter(&custom{}), snapshot.Kind("custom"))
-s.Snap("foo")
+```go
+s := snapshot.New(t, snapshot.Filter(`(password is)\s+(\w+)`, "$1 [REDACTED]"))
+s.JSON("The password is secret")
 ```
 
 ### Database snapshots
+
+`snapshot.DB` wraps a `DBTX` and records each call via a recorder. The
+`postgres` and `mysql` packages provide ready-made recorders.
+
 ```go
-// Assume db implements `DBTX` (a subset of *sql.DB).
-transform := func(method, query string, args ...any) (any, error) {
-    // Convert the result to a Go value.
-    return []string{"row1", "row2"}, nil
+import "github.com/alextanhongpin/snapshot/postgres"
+
+s := snapshot.New(t, snapshot.IgnoreFields(postgres.SQL{}, "Args"))
+db := s.DB(myDB, postgres.New())
+db.ExecContext(ctx, "SELECT * FROM users WHERE id = $1", id)
+```
+
+The recorder returns a `SQL` struct containing method, query and args.
+Equality is based on query fingerprinting, so semantically equivalent SQL is
+considered equal without normalizing the query string.
+
+### HTTP handler snapshots
+
+```go
+handler := func(w http.ResponseWriter, r *http.Request) {
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte(`{"ok":true}`))
 }
 
 s := snapshot.New(t)
- dbSnap := s.DB(db, transform)
- // Use `dbSnap` like a normal DB handle.
+wrapped := s.HTTP(http.HandlerFunc(handler))
+// use wrapped in tests
 ```
 
-### HTTP handler snapshots
-```go
-handler := func(w http.ResponseWriter, r *http.Request) {
-    // ...
-}
-wrapped := s.HTTPFunc(handler)
-// Use `wrapped` in tests.
-```
+Request and response bodies are snapshot automatically. Use
+`snapshot.IgnoreFields(snapshot.Request{}, "Body")` to ignore dynamic content.
 
-### Round‑trip snapshots
+### Round-trip snapshots
+
 ```go
 client := &http.Client{Transport: s.RoundTrip(http.DefaultTransport)}
-// Make requests with `client`; each request/response will be snapshot.
+// every request/response made via client is snapshot
 ```
 
 ## Running tests with updates
 
-Snapshots are compared on every test run.  To update them, pass the
-`-update` flag:
+Snapshots are compared on every test run. To update them, pass `-update`:
 
 ```bash
 go test -update ./...
 ```
 
-The flag is consumed by the examples in the test suite (see
-`TestMain` in `snapshot_test.go`).
+Or enable programmatically:
+
+```go
+s := snapshot.New(t, snapshot.Update)
+```
 
 ## License
 
-MIT.  See [LICENSE](LICENSE) for details.
-
+MIT. See [LICENSE](LICENSE) for details.

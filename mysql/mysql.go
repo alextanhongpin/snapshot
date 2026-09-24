@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	querypb "vitess.io/vitess/go/vt/proto/query"
 	"vitess.io/vitess/go/vt/sqlparser"
 )
 
@@ -30,9 +31,34 @@ func New() *MySQL {
 }
 
 func (m *MySQL) Record(method, query string, args ...any) (SQL, error) {
+	q, err := Normalize(query)
+	if err != nil {
+		return SQL{}, err
+	}
 	return SQL{
 		Args:   args,
 		Method: method,
-		Query:  query,
+		Query:  q,
 	}, nil
+}
+
+// Normalize standardize the capitalization and strip of new lines etc.
+func Normalize(q string) (string, error) {
+	parser := sqlparser.NewTestParser()
+	q, err := parser.NormalizeAlphabetically(q)
+	if err != nil {
+		return "", err
+	}
+	stmt, reservedVars, err := parser.Parse2(q)
+	if err != nil {
+		return "", err
+	}
+
+	bv := make(map[string]*querypb.BindVariable)
+	out, err := sqlparser.Normalize(stmt, sqlparser.NewReservedVars("", reservedVars), bv, true, "ks", 0, "", map[string]string{}, nil, nil)
+	if err != nil {
+		return "", err
+	}
+	normalized := sqlparser.CanonicalString(out.AST)
+	return normalized, nil
 }

@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"github.com/google/go-cmp/cmp"
 	pg_query "github.com/pganalyze/pg_query_go/v6"
 )
 
@@ -19,7 +20,11 @@ func (s SQL) Equal(o SQL) bool {
 	if err != nil {
 		return false
 	}
-	return a == b
+	type dto struct {
+		Query string
+		Args  []any
+	}
+	return a == b && cmp.Equal(dto{Query: s.Query, Args: s.Args}, dto{Query: o.Query, Args: o.Args})
 }
 
 type recorder interface {

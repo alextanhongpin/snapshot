@@ -35,7 +35,7 @@ func TestMySQL(t *testing.T) {
 
 	for _, q := range cached {
 		for _, o := range cached {
-			if !q.Equal(o) {
+			if q.Query != o.Query {
 				t.Fatalf("not equal: %q and %q", q.Query, o.Query)
 			}
 		}
@@ -61,7 +61,7 @@ func TestMySQL(t *testing.T) {
 
 	for _, q := range cached {
 		for _, o := range cached {
-			if !q.Equal(o) {
+			if q.Query != o.Query {
 				t.Fatalf("not equal: %q and %q", q.Query, o.Query)
 			}
 		}

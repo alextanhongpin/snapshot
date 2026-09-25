@@ -26,10 +26,6 @@ type Replacer interface {
 	Replace([]byte) []byte
 }
 
-type Transformer interface {
-	Transform(v any) (any, error)
-}
-
 type Runner struct {
 	cfg *Config
 }

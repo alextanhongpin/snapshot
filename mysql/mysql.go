@@ -11,12 +11,6 @@ type SQL struct {
 	Args   []any  `json:"args"`
 }
 
-func (s SQL) Equal(o SQL) bool {
-	parser := sqlparser.NewTestParser()
-	match, _ := parser.QueryMatchesTemplates(o.Query, []string{s.Query})
-	return match
-}
-
 type recorder interface {
 	Record(method, query string, args ...any) (SQL, error)
 }

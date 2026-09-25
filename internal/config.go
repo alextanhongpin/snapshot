@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/google/go-cmp/cmp"
-	"golang.org/x/tools/txtar"
 )
 
 var Update bool
@@ -16,19 +15,16 @@ func init() {
 }
 
 type Config struct {
-	CmpOpts []cmp.Option
-	Color   bool
-	Comparer
-	Replacers
-	Store  Store[txtar.File]
-	Update bool
+	CmpOpts   []cmp.Option
+	Color     bool
+	Update    bool
+	Replacers Replacers
 }
 
 func DefaultConfig() *Config {
 	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
 	return &Config{
 		Color:  true,
-		Store:  NewTxtarStore(),
 		Update: update || Update,
 	}
 }

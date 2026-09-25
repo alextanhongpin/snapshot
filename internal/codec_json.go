@@ -5,25 +5,19 @@ import (
 	"encoding/json/v2"
 )
 
-var _ Codec[any] = (*JSONCodec[any])(nil)
+var _ Codec = (*JSONCodec)(nil)
 
-type JSONCodec[T any] struct {
+type JSONCodec struct {
 }
 
-func NewJSONCodec[T any]() *JSONCodec[T] {
-	return &JSONCodec[T]{}
+func NewJSONCodec() *JSONCodec {
+	return &JSONCodec{}
 }
 
-func (c *JSONCodec[T]) Encode(v T) ([]byte, error) {
+func (c *JSONCodec) Encode(v any) ([]byte, error) {
 	return json.Marshal(v, jsontext.WithIndent("  "))
 }
 
-func (c *JSONCodec[T]) Decode(b []byte) (T, error) {
-	var t T
-	err := json.Unmarshal(b, &t, json.RejectUnknownMembers(true))
-	return t, err
-}
-
-func (c *JSONCodec[T]) Kind() string {
-	return "json"
+func (c *JSONCodec) Decode(b []byte, v any) error {
+	return json.Unmarshal(b, v, json.RejectUnknownMembers(true))
 }

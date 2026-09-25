@@ -3,161 +3,163 @@ package internal
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
-	"os"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 type TestRunner struct {
-	c *Config
-	r *Runner
-	t *testing.T
+	t        *testing.T
+	snapshot *Snapshot
 }
 
 func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
-	t.Helper()
-
-	// The artifact is a single file.
-	file := fmt.Sprintf("testdata/%s.snap", t.Name())
+	store, err := NewTxtarStore(fmt.Sprintf("testdata/%s.snap", t.Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Init runner from history.
 	cfg := DefaultConfig()
 	for _, opt := range opts {
 		opt(cfg)
 	}
-
-	store := NewTxtarStore()
-	if cfg.Update {
-		_ = os.RemoveAll(file)
-	}
-	err := store.Read(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	snapshot := NewSnapshot(store, cfg.CmpOpts...)
+	snapshot.Color = cfg.Color
+	snapshot.Replacers = cfg.Replacers
+	snapshot.Update = cfg.Update
 
 	t.Cleanup(func() {
-		if err := store.Write(file); err != nil {
-			t.Fatal(err)
-			return
+		src, dst := len(store.Source.Files), len(store.Destination.Files)
+		if src == 0 && dst != 0 {
+			err := store.Save()
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else if src == dst {
+			// Reconciled.
+		} else if src < dst {
+			// There are more snapshots written than read.
+			t.Fatal(ErrOutOfOrder)
 		}
 	})
 
-	cfg.Store = store
 	return &TestRunner{
-		c: cfg,
-		r: NewRunner(cfg),
-		t: t,
+		t:        t,
+		snapshot: snapshot,
 	}
+}
+
+func (r *TestRunner) Text[T any](v T, opts ...cmp.Option) {
+	r.Snap("text", v, opts...)
+}
+
+func (r *TestRunner) Struct(v any, opts ...cmp.Option) {
+	r.Snap("struct", v, opts...)
+}
+
+func (r *TestRunner) JSONSchema[T any](v T, opts ...cmp.Option) {
+	r.Snap("json", NewTyped(v), opts...)
+}
+
+func (r *TestRunner) JSON[T any](v T, opts ...cmp.Option) {
+	r.Snap("json", v, opts...)
+}
+
+func (r *TestRunner) YAMLSchema[T any](v T, opts ...cmp.Option) {
+	r.Snap("yaml", NewTyped(v), opts...)
+}
+
+func (r *TestRunner) YAML[T any](v T, opts ...cmp.Option) {
+	r.Snap("yaml", v, opts...)
+}
+
+func (r *TestRunner) Snap[T any](kind string, v T, opts ...cmp.Option) {
+	t := r.t
+
+	err := r.snapshot.Snap(getTypeName(v), kind, v, opts...)
+	if err != nil {
+		_, ok := errors.AsType[*DiffError](err)
+		if ok {
+			t.Error(err)
+		} else {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (t *TestRunner) API(w *http.Response, r *http.Request, opts ...cmp.Option) {
+	{
+		r, err := NewRequest(r)
+		if err != nil {
+			t.t.Fatalf("creating NewRequest: %v", err)
+		}
+		t.Snap("request", r, opts...)
+	}
+	{
+		w, err := NewResponse(w)
+		if err != nil {
+			t.t.Fatalf("creating NewResponse: %v", err)
+		}
+		t.Snap("response", w, opts...)
+	}
+}
+
+func (t *TestRunner) RoundTrip(rt http.RoundTripper) http.RoundTripper {
+	return NewRoundTrip(t, rt)
+}
+
+func (r *TestRunner) HTTPFunc(next http.HandlerFunc, opts ...cmp.Option) http.Handler {
+	return r.HTTP(next, opts...)
+}
+
+func (tr *TestRunner) HTTP(next http.Handler, opts ...cmp.Option) http.Handler {
+	fn := func(rw http.ResponseWriter, r *http.Request) error {
+		br, _, err := ReadRequestBody(r)
+		if err != nil {
+			return err
+		}
+
+		next.ServeHTTP(rw, r)
+
+		// Reset body.
+		_, _ = br.Seek(0, io.SeekStart)
+
+		rr, ok := rw.(*httptest.ResponseRecorder)
+		if !ok {
+			return fmt.Errorf("type %T is not *httptest.ResponseRecorder", rw)
+		}
+		w := rr.Result()
+
+		_, err = ReadResponseBody(w)
+		if err != nil {
+			return err
+		}
+
+		tr.API(w, r, opts...)
+		return nil
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := fn(w, r); err != nil {
+			tr.t.Fatal(err)
+		}
+	})
 }
 
 type dbRecorder[T any] interface {
 	Record(method, query string, args ...any) (T, error)
 }
 
-func (t *TestRunner) DB[T any](db DBTX, rec dbRecorder[T]) DBTX {
-	t.t.Helper()
-
+func (t *TestRunner) DB[T any](db DBTX, rec dbRecorder[T], opts ...cmp.Option) DBTX {
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
 		row, err := rec.Record(method, query, args...)
 		if err != nil {
 			t.t.Fatal(err)
 		}
-		t.YAML(row)
+		t.Snap("yaml", row, opts...)
 	}))
-}
-
-func (t *TestRunner) RoundTrip(rt http.RoundTripper) http.RoundTripper {
-	t.t.Helper()
-
-	return NewRoundTrip(t, rt)
-}
-
-func (t *TestRunner) HTTP(next http.Handler) http.Handler {
-	t.t.Helper()
-
-	return NewHTTP(next, t)
-}
-
-func (t *TestRunner) HTTPFunc(next func(w http.ResponseWriter, r *http.Request)) http.Handler {
-	t.t.Helper()
-
-	return NewHTTP(http.HandlerFunc(next), t)
-}
-
-func (t *TestRunner) Text(v any) {
-	t.t.Helper()
-
-	codec := NewTextCodec()
-	t.Codec(getTypeName(v), v, codec)
-}
-
-func (t *TestRunner) JSONSchema[T any](v T) {
-	t.t.Helper()
-
-	codec := NewJSONCodec[Typed[T]]()
-	t.Codec(getTypeName(v), *NewTyped(v), codec)
-}
-
-func (t *TestRunner) JSON[T any](v T) {
-	t.t.Helper()
-
-	codec := NewJSONCodec[T]()
-	t.Codec(getTypeName(v), v, codec)
-}
-
-func (t *TestRunner) YAMLSchema[T any](v T) {
-	t.t.Helper()
-
-	codec := NewYAMLCodec[Typed[T]]()
-	t.Codec(getTypeName(v), *NewTyped(v), codec)
-}
-
-func (t *TestRunner) YAML[T any](v T) {
-	t.t.Helper()
-
-	codec := NewYAMLCodec[T]()
-	t.Codec(getTypeName(v), v, codec)
-}
-
-func (t *TestRunner) Struct(v any) {
-	t.t.Helper()
-
-	codec := NewStructCodec()
-	t.Codec(getTypeName(v), v, codec)
-}
-
-func (t *TestRunner) API(w *http.Response, r *http.Request) {
-	t.t.Helper()
-
-	{
-		r, err := NewRequest(r)
-		if err != nil {
-			t.t.Fatalf("creating NewRequest: %v", err)
-		}
-		codec := NewRequestCodec()
-		t.Codec(getTypeName(r), r, codec)
-	}
-
-	{
-		w, err := NewResponse(w)
-		if err != nil {
-			t.t.Fatalf("creating NewResponse: %v", err)
-		}
-		codec := NewResponseCodec()
-		t.Codec(getTypeName(w), w, codec)
-	}
-}
-
-func (t *TestRunner) Codec[T any](name string, v T, codec Codec[T]) {
-	t.t.Helper()
-
-	err := t.r.Run(name, v, codec)
-	if err != nil {
-		_, ok := errors.AsType[*DiffError](err)
-		if ok {
-			t.t.Error(err)
-		} else {
-			t.t.Fatal(err)
-		}
-	}
 }

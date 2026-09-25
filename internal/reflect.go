@@ -1,12 +1,17 @@
 package internal
 
-import "reflect"
+import (
+	"fmt"
+	"strings"
+)
 
-func isStruct(v any) bool {
-	t := reflect.TypeOf(v)
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
+func getTypeName(v any) string {
+	if v == nil {
+		// Otherwise it will return "<nil>".
+		return "nil"
 	}
 
-	return t.Kind() == reflect.Struct
+	parts := strings.Split(fmt.Sprintf("%T", v), ".")
+	part := parts[len(parts)-1]
+	return part
 }

@@ -3,13 +3,14 @@ package internal
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httputil"
 )
 
 var (
-	_ Codec[*Request]  = (*RequestCodec)(nil)
-	_ Codec[*Response] = (*ResponseCodec)(nil)
+	_ Codec = (*RequestCodec)(nil)
+	_ Codec = (*ResponseCodec)(nil)
 )
 
 type RequestCodec struct {
@@ -19,28 +20,28 @@ func NewRequestCodec() *RequestCodec {
 	return &RequestCodec{}
 }
 
-func (c *RequestCodec) Encode(r *Request) ([]byte, error) {
+func (c *RequestCodec) Encode(v any) ([]byte, error) {
+	r, ok := v.(*Request)
+	if !ok {
+		return nil, fmt.Errorf("value %v of type %T is not *Request", v, v)
+	}
 	return httputil.DumpRequest(r.r, true)
 }
 
-func (c *RequestCodec) Decode(b []byte) (*Request, error) {
+func (c *RequestCodec) Decode(b []byte, v any) error {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(b)))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req, err := NewRequest(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// Do not compare content-length.
 	req.Header.Del("Content-Length")
-	return req, nil
-}
-
-func (c *RequestCodec) Kind() string {
-	return "http"
+	return SetAny(v, req)
 }
 
 type ResponseCodec struct {
@@ -50,27 +51,27 @@ func NewResponseCodec() *ResponseCodec {
 	return &ResponseCodec{}
 }
 
-func (c *ResponseCodec) Encode(r *Response) ([]byte, error) {
+func (c *ResponseCodec) Encode(v any) ([]byte, error) {
+	r, ok := v.(*Response)
+	if !ok {
+		return nil, fmt.Errorf("value %v of type %T is not *Response", v, v)
+	}
 	return httputil.DumpResponse(r.w, true)
 }
 
-func (c *ResponseCodec) Decode(b []byte) (*Response, error) {
+func (c *ResponseCodec) Decode(b []byte, v any) error {
 	b = bytes.TrimSpace(b)
 	b = append(b, '\n', '\n')
 	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(b)), nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	w, err := NewResponse(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// Do not compare content-length.
 	w.Header.Del("Content-Length")
-	return w, nil
-}
-
-func (c *ResponseCodec) Kind() string {
-	return "http"
+	return SetAny(v, w)
 }

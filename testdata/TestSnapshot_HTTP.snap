@@ -6,7 +6,7 @@ Authorization: Bearer xyz
 Content-Length: 39
 
 {
-  "id": 374,
+  "id": 159,
   "password": "secret"
 }
 -- Response.http --

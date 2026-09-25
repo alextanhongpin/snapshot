@@ -1,30 +1,14 @@
 package postgres
 
 import (
-	"github.com/google/go-cmp/cmp"
 	pg_query "github.com/pganalyze/pg_query_go/v6"
 )
 
 type SQL struct {
-	Method string `json:"method"`
-	Query  string `json:"query"`
-	Args   []any  `json:"args"`
-}
-
-func (s SQL) Equal(o SQL) bool {
-	a, err := pg_query.Fingerprint(s.Query)
-	if err != nil {
-		return false
-	}
-	b, err := pg_query.Fingerprint(o.Query)
-	if err != nil {
-		return false
-	}
-	type dto struct {
-		Query string
-		Args  []any
-	}
-	return a == b && cmp.Equal(dto{Query: s.Query, Args: s.Args}, dto{Query: o.Query, Args: o.Args})
+	Method      string `json:"method"`
+	Query       string `json:"query"`
+	Args        []any  `json:"args"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 type recorder interface {
@@ -41,14 +25,19 @@ func New() *Postgres {
 }
 
 func (p *Postgres) Record(method, query string, args ...any) (SQL, error) {
+	f, err := pg_query.Fingerprint(query)
+	if err != nil {
+		return SQL{}, err
+	}
 	q, err := Normalize(query)
 	if err != nil {
 		return SQL{}, err
 	}
 	return SQL{
-		Args:   args,
-		Method: method,
-		Query:  q,
+		Args:        args,
+		Method:      method,
+		Query:       q,
+		Fingerprint: f,
 	}, nil
 }
 

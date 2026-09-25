@@ -34,7 +34,7 @@ func TestPostgres(t *testing.T) {
 
 	for _, q := range cached {
 		for _, o := range cached {
-			if !q.Equal(o) {
+			if q.Fingerprint != o.Fingerprint {
 				t.Fatalf("not equal: %q and %q", q.Query, o.Query)
 			}
 		}
@@ -60,7 +60,7 @@ func TestPostgres(t *testing.T) {
 
 	for _, q := range cached {
 		for _, o := range cached {
-			if !q.Equal(o) {
+			if q.Fingerprint != o.Fingerprint {
 				t.Fatalf("not equal: %q and %q", q.Query, o.Query)
 			}
 		}

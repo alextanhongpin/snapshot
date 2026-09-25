@@ -4,25 +4,19 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-var _ Codec[any] = (*YAMLCodec[any])(nil)
+var _ Codec = (*YAMLCodec)(nil)
 
-type YAMLCodec[T any] struct {
+type YAMLCodec struct {
 }
 
-func NewYAMLCodec[T any]() *YAMLCodec[T] {
-	return &YAMLCodec[T]{}
+func NewYAMLCodec() *YAMLCodec {
+	return &YAMLCodec{}
 }
 
-func (c *YAMLCodec[T]) Encode(v T) ([]byte, error) {
+func (c *YAMLCodec) Encode(v any) ([]byte, error) {
 	return yaml.MarshalWithOptions(v, yaml.UseJSONMarshaler())
 }
 
-func (c *YAMLCodec[T]) Decode(b []byte) (T, error) {
-	var t T
-	err := yaml.UnmarshalWithOptions(b, &t, yaml.UseJSONUnmarshaler(), yaml.Strict())
-	return t, err
-}
-
-func (c *YAMLCodec[T]) Kind() string {
-	return "yaml"
+func (c *YAMLCodec) Decode(b []byte, v any) error {
+	return yaml.UnmarshalWithOptions(b, v, yaml.UseJSONUnmarshaler(), yaml.Strict())
 }

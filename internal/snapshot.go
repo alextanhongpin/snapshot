@@ -1,0 +1,71 @@
+package internal
+
+import (
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+)
+
+type Codec interface {
+	Encode(v any) ([]byte, error)
+	Decode([]byte, any) error
+}
+
+type MultiCodec interface {
+	Encode(kind string, v any) ([]byte, error)
+	Decode(string, []byte, any) error
+}
+
+type Store interface {
+	Read() (Source, bool)
+	Write(Source)
+}
+
+type Replacer interface {
+	Replace([]byte) []byte
+}
+
+type Snapshot struct {
+	Codec     MultiCodec
+	Color     bool
+	Options   []cmp.Option
+	Replacers Replacers
+	Store     Store
+	Update    bool
+}
+
+func NewSnapshot(store Store, opts ...cmp.Option) *Snapshot {
+	return &Snapshot{
+		Codec: DefaultCodec(),
+		Options: append(opts,
+			cmpopts.IgnoreFields(Request{}, "r"), cmpopts.IgnoreFields(Response{}, "w")),
+		Store: store,
+	}
+}
+
+func (s *Snapshot) Snap[T any](name string, kind string, val T, opts ...cmp.Option) error {
+	b, err := s.Codec.Encode(kind, val)
+	if err != nil {
+		return err
+	}
+	b = s.Replacers.Replace(b)
+	source, ok := s.Store.Read()
+	if !ok || s.Update {
+		s.Store.Write(Source{Name: name + extension[kind], Data: b})
+		return nil
+	}
+	var curr, prev T
+	err = s.Codec.Decode(kind, b, &curr)
+	if err != nil {
+		return err
+	}
+	err = s.Codec.Decode(kind, source.Data, &prev)
+	if err != nil {
+		return err
+	}
+
+	if diff := cmp.Diff(prev, curr, append(s.Options, opts...)...); diff != "" {
+		return NewDiffError(diff, s.Color)
+	}
+
+	return nil
+}

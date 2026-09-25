@@ -10,72 +10,89 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-type TxtarStore struct {
-	archive *txtar.Archive
-	loaded  int
-	offset  int
+var _ Store = (*InMemoryStore)(nil)
+
+type InMemoryStore struct {
+	Offset      int
+	Source      []Source
+	Destination []Source
 }
 
-var _ Store[txtar.File] = (*TxtarStore)(nil)
+func NewInMemoryStore() *InMemoryStore {
+	return &InMemoryStore{}
+}
 
-func NewTxtarStore() *TxtarStore {
-	archive := new(txtar.Archive)
-	archive.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
-
-	return &TxtarStore{
-		archive: archive,
+func (s *InMemoryStore) Read() (Source, bool) {
+	if s.Offset < len(s.Source) {
+		defer func() {
+			s.Offset++
+		}()
+		return s.Source[s.Offset], true
 	}
+
+	return Source{}, false
 }
 
-func (s *TxtarStore) SetOffset(offset int) {
-	s.offset = offset
-	s.loaded = len(s.archive.Files)
+func (s *InMemoryStore) Write(src Source) {
+	s.Destination = append(s.Destination, src)
 }
 
-func (s *TxtarStore) Archive() *txtar.Archive {
-	return s.archive
+var _ Store = (*TxtarStore)(nil)
+
+type TxtarStore struct {
+	File        string
+	Source      *txtar.Archive
+	Destination *txtar.Archive
+	Offset      int
 }
 
-func (s *TxtarStore) SetArchive(archive *txtar.Archive) {
-	s.archive = archive
-	s.loaded = len(archive.Files)
-	s.offset = 0
-}
-
-func (s *TxtarStore) Read(file string) error {
+func NewTxtarStore(file string) (*TxtarStore, error) {
 	err := os.MkdirAll(filepath.Dir(file), 0o755)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Init runner from history.
-	archive, err := txtar.ParseFile(file)
-	if err == nil {
-		s.SetArchive(archive)
-	}
+	destination := new(txtar.Archive)
+	source, err := txtar.ParseFile(file)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		source = new(txtar.Archive)
+		destination.Comment = fmt.Appendf(nil, "Created %s", time.Now().Format(time.DateTime))
+	} else if err != nil {
+		return nil, err
+	} else {
+		destination.Comment = source.Comment
 	}
-	return err
+
+	return &TxtarStore{
+		File:        file,
+		Source:      source,
+		Destination: destination,
+	}, nil
 }
 
-func (s *TxtarStore) Write(file string) error {
-	if s.loaded == s.offset {
-		return nil
-	}
-	return os.WriteFile(file, txtar.Format(s.archive), 0o644)
+func (s *TxtarStore) Write(src Source) {
+	s.Destination.Files = append(s.Destination.Files, txtar.File{
+		Name: src.Name,
+		Data: src.Data,
+	})
 }
 
-func (s *TxtarStore) CompareOrStore(curr txtar.File, cmp func(prev, curr txtar.File) error) error {
-	if s.offset < s.loaded {
-		prev := s.archive.Files[s.offset]
-		s.offset++
-		if err := cmp(prev, curr); err != nil {
-			return err
-		}
-		return nil
+func (s *TxtarStore) Read() (Source, bool) {
+	if s.Offset < len(s.Source.Files) {
+		defer func() {
+			s.Offset++
+		}()
+
+		f := s.Source.Files[s.Offset]
+		return Source{
+			Name: f.Name,
+			Data: f.Data,
+		}, true
 	}
-	s.archive.Files = append(s.archive.Files, curr)
-	s.offset = len(s.archive.Files)
-	return nil
+	return Source{}, false
+}
+
+func (s *TxtarStore) Save() error {
+	return os.WriteFile(s.File, txtar.Format(s.Destination), 0o644)
 }

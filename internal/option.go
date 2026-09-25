@@ -5,7 +5,6 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	"golang.org/x/tools/txtar"
 )
 
 type Option func(*Config)
@@ -57,17 +56,5 @@ func WithRegexpReplacer(pattern, replacement string) Option {
 func WithReplacer(replacer Replacer) Option {
 	return func(c *Config) {
 		c.Replacers = append(c.Replacers, replacer)
-	}
-}
-
-func WithStore(store Store[txtar.File]) Option {
-	return func(c *Config) {
-		c.Store = store
-	}
-}
-
-func WithComparer(comparer Comparer) Option {
-	return func(c *Config) {
-		c.Comparer = comparer
 	}
 }

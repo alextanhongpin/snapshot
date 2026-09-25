@@ -6,10 +6,7 @@ import (
 	"strings"
 )
 
-var (
-	ErrOutOfOrder = errors.New("snapshot: out of order")
-	ErrNotFound   = errors.New("snapshot: not found")
-)
+var ErrOutOfOrder = errors.New("snapshot: out of order")
 
 type DiffError struct {
 	Message string

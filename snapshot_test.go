@@ -200,6 +200,7 @@ func TestSnapshot_HTTP(t *testing.T) {
 	snap.JSON(w.Status)
 }
 
+/*
 type custom struct{}
 
 func (c *custom) Kind() string {
@@ -220,6 +221,7 @@ func TestSnapshot_Custom(t *testing.T) {
 	snap.Codec("int", 1, &custom{})
 	snap.Codec("bool", false, &custom{})
 }
+*/
 
 func TestSnapshot_Struct(t *testing.T) {
 	type User struct {

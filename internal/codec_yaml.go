@@ -1,9 +1,7 @@
 package internal
 
 import (
-	//"github.com/goccy/go-yaml"
-
-	"go.yaml.in/yaml/v4"
+	"sigs.k8s.io/yaml"
 )
 
 var _ Codec = (*YAMLCodec)(nil)
@@ -20,7 +18,7 @@ func (c *YAMLCodec) Encode(v any) ([]byte, error) {
 }
 
 func (c *YAMLCodec) Decode(b []byte, v any) error {
-	return yaml.Load(b, v, yaml.WithKnownFields())
+	return yaml.UnmarshalStrict(b, v)
 }
 
 func (c *YAMLCodec) Ext() string {

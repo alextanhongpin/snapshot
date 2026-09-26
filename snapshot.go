@@ -16,6 +16,8 @@ func init() {
 type T = internal.TestRunner
 
 func New(t *testing.T, opts ...Option) *T {
+	t.Helper()
+
 	opts = append(opts, *options.Load()...)
 	return internal.NewTestRunner(t, opts...)
 }

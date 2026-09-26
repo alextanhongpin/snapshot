@@ -17,6 +17,8 @@ type TestRunner struct {
 }
 
 func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
+	t.Helper()
+
 	store, err := NewTxtarStore(fmt.Sprintf("testdata/%s.snap", t.Name()))
 	if err != nil {
 		t.Fatal(err)
@@ -34,8 +36,10 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 	snapshot.Update = cfg.Update
 
 	t.Cleanup(func() {
+		t.Helper()
+
 		src, dst := len(store.Source.Files), len(store.Destination.Files)
-		if src == 0 && dst != 0 {
+		if (src == 0 && dst != 0) || cfg.Update {
 			err := store.Save()
 			if err != nil {
 				t.Fatal(err)

@@ -14,8 +14,8 @@ func TestYAMLCodec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := Make[*User]()
-	err = codec.Decode(b, u)
+	var u *User
+	err = codec.Decode(b, &u)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func (c *RequestCodec) Decode(b []byte, v any) error {
 	}
 	// Do not compare content-length.
 	req.Header.Del("Content-Length")
-	return SetAny(v, *req)
+	return SetAny(v, req)
 }
 
 func (c *RequestCodec) Ext() string {
@@ -77,7 +77,7 @@ func (c *ResponseCodec) Decode(b []byte, v any) error {
 	}
 	// Do not compare content-length.
 	w.Header.Del("Content-Length")
-	return SetAny(v, *w)
+	return SetAny(v, w)
 }
 
 func (c *ResponseCodec) Ext() string {

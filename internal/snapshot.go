@@ -59,22 +59,12 @@ func (s *Snapshot) Snap[T any](name string, kind string, val T, opts ...cmp.Opti
 		return nil
 	}
 
-	curr := Make[T]()
-	prev := Make[T]()
-	// This is needed because we cannot unmarshal to nil types.
-	if isPtr[T]() {
-		err = s.Codec.Decode(kind, b, curr)
-	} else {
-		err = s.Codec.Decode(kind, b, &curr)
-	}
+	var curr, prev T
+	err = s.Codec.Decode(kind, b, &curr)
 	if err != nil {
 		return fmt.Errorf("decoding curr of type %T: %w", val, err)
 	}
-	if isPtr[T]() {
-		err = s.Codec.Decode(kind, source.Data, prev)
-	} else {
-		err = s.Codec.Decode(kind, source.Data, &prev)
-	}
+	err = s.Codec.Decode(kind, source.Data, &prev)
 	if err != nil {
 		return fmt.Errorf("decoding prev of type %T: %w", val, err)
 	}

@@ -1,7 +1,9 @@
 package internal
 
 import (
-	"github.com/goccy/go-yaml"
+	//"github.com/goccy/go-yaml"
+
+	"go.yaml.in/yaml/v4"
 )
 
 var _ Codec = (*YAMLCodec)(nil)
@@ -14,11 +16,11 @@ func NewYAMLCodec() *YAMLCodec {
 }
 
 func (c *YAMLCodec) Encode(v any) ([]byte, error) {
-	return yaml.MarshalWithOptions(v, yaml.UseJSONMarshaler())
+	return yaml.Marshal(v)
 }
 
 func (c *YAMLCodec) Decode(b []byte, v any) error {
-	return yaml.UnmarshalWithOptions(b, v, yaml.UseJSONUnmarshaler(), yaml.Strict())
+	return yaml.Load(b, v, yaml.WithKnownFields())
 }
 
 func (c *YAMLCodec) Ext() string {

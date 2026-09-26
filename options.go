@@ -9,12 +9,15 @@ import (
 
 var (
 	CmpOpts          = internal.WithCmpOpts
+	Codec            = internal.WithCodec
+	DefaultCodec     = internal.DefaultCodec
 	DefaultConfig    = internal.DefaultConfig
 	Filter           = internal.WithRegexpReplacer
 	IgnoreFields     = internal.WithIgnoreFields
 	IgnoreInterfaces = internal.WithIgnoreInterfaces
 	IgnoreMapEntries = internal.WithIgnoreMapEntries
 	IgnoreTypes      = internal.WithIgnoreTypes
+	SetAny           = internal.SetAny
 	Update           = internal.WithUpdate
 )
 

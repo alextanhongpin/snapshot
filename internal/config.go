@@ -16,14 +16,16 @@ func init() {
 
 type Config struct {
 	CmpOpts   []cmp.Option
+	Codec     MultiCodec
 	Color     bool
-	Update    bool
 	Replacers Replacers
+	Update    bool
 }
 
 func DefaultConfig() *Config {
 	update, _ := strconv.ParseBool(os.Getenv("SNAPSHOT_UPDATE"))
 	return &Config{
+		Codec:  DefaultCodec(),
 		Color:  true,
 		Update: update || Update,
 	}

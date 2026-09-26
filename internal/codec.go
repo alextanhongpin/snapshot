@@ -15,19 +15,14 @@ func DefaultCodec() Codecs {
 	}
 }
 
-var extension = map[string]string{
-	"json":     ".json",
-	"request":  ".http",
-	"response": ".http",
-	"struct":   ".struct",
-	"text":     ".txt",
-	"yaml":     ".yaml",
-}
-
 func (c Codecs) Encode(kind string, v any) ([]byte, error) {
 	return c[kind].Encode(v)
 }
 
 func (c Codecs) Decode(kind string, data []byte, v any) error {
 	return c[kind].Decode(data, v)
+}
+
+func (c Codecs) Ext(kind string) string {
+	return c[kind].Ext()
 }

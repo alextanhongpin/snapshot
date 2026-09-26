@@ -24,6 +24,10 @@ func (c *TextCodec) Decode(b []byte, v any) error {
 	return SetAny(v, string(bytes.TrimSpace(b)))
 }
 
+func (c *TextCodec) Ext() string {
+	return ".txt"
+}
+
 // SetAny takes a pointer to a variable and dynamically sets it to a new value.
 func SetAny(targetPtr any, newValue any) error {
 	val := reflect.ValueOf(targetPtr)

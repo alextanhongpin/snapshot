@@ -28,6 +28,7 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 		opt(cfg)
 	}
 	snapshot := NewSnapshot(store, cfg.CmpOpts...)
+	snapshot.Codec = cfg.Codec
 	snapshot.Color = cfg.Color
 	snapshot.Replacers = cfg.Replacers
 	snapshot.Update = cfg.Update

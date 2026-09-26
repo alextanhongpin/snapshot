@@ -200,28 +200,26 @@ func TestSnapshot_HTTP(t *testing.T) {
 	snap.JSON(w.Status)
 }
 
-/*
 type custom struct{}
 
-func (c *custom) Kind() string {
-	return "custom"
-}
-
-func (c *custom) Decode(b []byte) (any, error) {
-	return string(bytes.TrimSpace(b)), nil
+func (c *custom) Decode(b []byte, v any) error {
+	return snapshot.SetAny(v, string(bytes.TrimSpace(b)))
 }
 
 func (c *custom) Encode(v any) ([]byte, error) {
 	return []byte("custom"), nil
 }
 
-func TestSnapshot_Custom(t *testing.T) {
-	snap := snapshot.New(t)
-	snap.Codec("string", "foo", &custom{})
-	snap.Codec("int", 1, &custom{})
-	snap.Codec("bool", false, &custom{})
+func (c *custom) Ext() string {
+	return ".custom"
 }
-*/
+
+func TestSnapshot_Custom(t *testing.T) {
+	codec := snapshot.DefaultCodec()
+	codec["custom"] = new(custom)
+	snap := snapshot.New(t, snapshot.Codec(codec))
+	snap.Snap("custom", "foo")
+}
 
 func TestSnapshot_Struct(t *testing.T) {
 	type User struct {

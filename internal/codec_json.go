@@ -21,3 +21,7 @@ func (c *JSONCodec) Encode(v any) ([]byte, error) {
 func (c *JSONCodec) Decode(b []byte, v any) error {
 	return json.Unmarshal(b, v, json.RejectUnknownMembers(true))
 }
+
+func (c *JSONCodec) Ext() string {
+	return ".json"
+}

@@ -44,6 +44,10 @@ func (c *RequestCodec) Decode(b []byte, v any) error {
 	return SetAny(v, req)
 }
 
+func (c *RequestCodec) Ext() string {
+	return ".http"
+}
+
 type ResponseCodec struct {
 }
 
@@ -74,4 +78,8 @@ func (c *ResponseCodec) Decode(b []byte, v any) error {
 	// Do not compare content-length.
 	w.Header.Del("Content-Length")
 	return SetAny(v, w)
+}
+
+func (c *ResponseCodec) Ext() string {
+	return ".http"
 }

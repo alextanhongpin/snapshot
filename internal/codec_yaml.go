@@ -20,3 +20,7 @@ func (c *YAMLCodec) Encode(v any) ([]byte, error) {
 func (c *YAMLCodec) Decode(b []byte, v any) error {
 	return yaml.UnmarshalWithOptions(b, v, yaml.UseJSONUnmarshaler(), yaml.Strict())
 }
+
+func (c *YAMLCodec) Ext() string {
+	return ".yaml"
+}

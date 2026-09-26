@@ -8,11 +8,13 @@ import (
 type Codec interface {
 	Encode(v any) ([]byte, error)
 	Decode([]byte, any) error
+	Ext() string
 }
 
 type MultiCodec interface {
 	Encode(kind string, v any) ([]byte, error)
 	Decode(string, []byte, any) error
+	Ext(string) string
 }
 
 type Store interface {
@@ -50,7 +52,7 @@ func (s *Snapshot) Snap[T any](name string, kind string, val T, opts ...cmp.Opti
 	b = s.Replacers.Replace(b)
 	source, ok := s.Store.Read()
 	if !ok || s.Update {
-		s.Store.Write(Source{Name: name + extension[kind], Data: b})
+		s.Store.Write(Source{Name: name + s.Codec.Ext(kind), Data: b})
 		return nil
 	}
 	var curr, prev T

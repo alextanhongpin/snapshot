@@ -58,3 +58,9 @@ func WithReplacer(replacer Replacer) Option {
 		c.Replacers = append(c.Replacers, replacer)
 	}
 }
+
+func WithCodec(codec MultiCodec) Option {
+	return func(c *Config) {
+		c.Codec = codec
+	}
+}

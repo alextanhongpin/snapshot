@@ -25,3 +25,7 @@ func (c *StructCodec) Decode(b []byte, v any) error {
 		GoString: string(bytes.TrimSpace(b)),
 	})
 }
+
+func (c *StructCodec) Ext() string {
+	return ".struct"
+}

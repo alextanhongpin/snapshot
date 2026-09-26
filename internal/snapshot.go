@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"fmt"
+
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
@@ -49,22 +51,33 @@ func (s *Snapshot) Snap[T any](name string, kind string, val T, opts ...cmp.Opti
 	if err != nil {
 		return err
 	}
+
 	b = s.Replacers.Replace(b)
 	source, ok := s.Store.Read()
 	if !ok || s.Update {
 		s.Store.Write(Source{Name: name + s.Codec.Ext(kind), Data: b})
 		return nil
 	}
-	var curr, prev T
-	err = s.Codec.Decode(kind, b, &curr)
-	if err != nil {
-		return err
-	}
-	err = s.Codec.Decode(kind, source.Data, &prev)
-	if err != nil {
-		return err
-	}
 
+	curr := Make[T]()
+	prev := Make[T]()
+	// This is needed because we cannot unmarshal to nil types.
+	if isPtr[T]() {
+		err = s.Codec.Decode(kind, b, curr)
+	} else {
+		err = s.Codec.Decode(kind, b, &curr)
+	}
+	if err != nil {
+		return fmt.Errorf("decoding curr of type %T: %w", val, err)
+	}
+	if isPtr[T]() {
+		err = s.Codec.Decode(kind, source.Data, prev)
+	} else {
+		err = s.Codec.Decode(kind, source.Data, &prev)
+	}
+	if err != nil {
+		return fmt.Errorf("decoding prev of type %T: %w", val, err)
+	}
 	if diff := cmp.Diff(prev, curr, append(s.Options, opts...)...); diff != "" {
 		return NewDiffError(diff, s.Color)
 	}

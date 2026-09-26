@@ -63,7 +63,7 @@ func TestSnapshot_yaml(t *testing.T) {
 		Name:      "john",
 		Age:       30,
 		Married:   true,
-		Password:  "1234",
+		Password:  "123",
 		CreatedAt: time.Now(),
 	}
 	s.YAML(u)

@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"strconv"
 
+	"github.com/goccy/go-yaml"
 	"github.com/google/jsonschema-go/jsonschema"
 )
 
@@ -53,4 +54,20 @@ func (j *JSONSchemaString) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	return json.Unmarshal([]byte(s), &j.Schema)
+}
+
+func (j JSONSchemaString) MarshalYAML() ([]byte, error) {
+	b, err := yaml.Marshal(j.Schema)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(strconv.Quote(string(b))), nil
+}
+
+func (j *JSONSchemaString) UnmarshalYAML(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return yaml.Unmarshal([]byte(s), &j.Schema)
 }

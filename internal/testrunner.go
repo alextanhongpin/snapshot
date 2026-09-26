@@ -55,31 +55,38 @@ func NewTestRunner(t *testing.T, opts ...Option) *TestRunner {
 }
 
 func (r *TestRunner) Text[T any](v T, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("text", v, opts...)
 }
 
 func (r *TestRunner) Struct(v any, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("struct", v, opts...)
 }
 
 func (r *TestRunner) JSONSchema[T any](v T, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("json", NewTyped(v), opts...)
 }
 
 func (r *TestRunner) JSON[T any](v T, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("json", v, opts...)
 }
 
 func (r *TestRunner) YAMLSchema[T any](v T, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("yaml", NewTyped(v), opts...)
 }
 
 func (r *TestRunner) YAML[T any](v T, opts ...cmp.Option) {
+	r.t.Helper()
 	r.Snap("yaml", v, opts...)
 }
 
 func (r *TestRunner) Snap[T any](kind string, v T, opts ...cmp.Option) {
 	t := r.t
+	t.Helper()
 
 	err := r.snapshot.Snap(getTypeName(v), kind, v, opts...)
 	if err != nil {
@@ -93,6 +100,7 @@ func (r *TestRunner) Snap[T any](kind string, v T, opts ...cmp.Option) {
 }
 
 func (t *TestRunner) API(w *http.Response, r *http.Request, opts ...cmp.Option) {
+	t.t.Helper()
 	{
 		r, err := NewRequest(r)
 		if err != nil {
@@ -110,15 +118,19 @@ func (t *TestRunner) API(w *http.Response, r *http.Request, opts ...cmp.Option) 
 }
 
 func (t *TestRunner) RoundTrip(rt http.RoundTripper) http.RoundTripper {
+	t.t.Helper()
 	return NewRoundTrip(t, rt)
 }
 
 func (r *TestRunner) HTTPFunc(next http.HandlerFunc, opts ...cmp.Option) http.Handler {
+	r.t.Helper()
 	return r.HTTP(next, opts...)
 }
 
 func (tr *TestRunner) HTTP(next http.Handler, opts ...cmp.Option) http.Handler {
+	tr.t.Helper()
 	fn := func(rw http.ResponseWriter, r *http.Request) error {
+		tr.t.Helper()
 		br, _, err := ReadRequestBody(r)
 		if err != nil {
 			return err
@@ -156,7 +168,10 @@ type dbRecorder[T any] interface {
 }
 
 func (t *TestRunner) DB[T any](db DBTX, rec dbRecorder[T], opts ...cmp.Option) DBTX {
+	t.t.Helper()
+
 	return NewDB(db, recorderFunc(func(method, query string, args ...any) {
+		t.t.Helper()
 		row, err := rec.Record(method, query, args...)
 		if err != nil {
 			t.t.Fatal(err)

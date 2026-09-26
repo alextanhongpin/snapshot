@@ -27,6 +27,7 @@ func NewRoundTrip(tr *TestRunner, rt http.RoundTripper, options ...Option) *Roun
 // RoundTrip is a method on the RoundTripper struct that takes an HTTP request.
 // It clones the request, sends the request to the default transport, dumps the response, and then returns the response and any error.
 func (rt *RoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
+	rt.tr.t.Helper()
 	// Copy the body.
 	_, b, err := ReadRequestBody(r)
 	if err != nil {

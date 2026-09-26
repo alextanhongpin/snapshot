@@ -1,14 +1,7 @@
-Created 2026-09-23 21:50:41
+Created 2026-09-26 12:44:42
 -- User.yaml --
 name: john
 age: 30
 married: true
-password: "1234"
-createdat: 2026-09-25T23:13:38.302767+08:00
--- User·2].yaml --
-$schema: "{\"type\":[\"null\",\"object\"],\"properties\":{\"Name\":{\"type\":\"string\"},\"Age\":{\"type\":\"integer\"},\"Married\":{\"type\":\"boolean\"},\"Password\":{\"type\":\"string\"},\"CreatedAt\":{\"type\":\"string\"}},\"required\":[\"Name\",\"Age\",\"Married\",\"Password\",\"CreatedAt\"],\"additionalProperties\":false}"
-name: john
-age: 30
-married: true
-password: "1234"
-createdat: 2026-09-23T21:50:41.984683+08:00
+password: "123"
+createdat: 2026-09-26T12:44:42.88604+08:00
